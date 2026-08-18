@@ -2,6 +2,8 @@
 
 > **tf — your favourite IaC system, simplified.**
 
+Visit the project website at [glenngillen.github.io/tf](https://glenngillen.github.io/tf/).
+
 `tf` is an independent, open-source interface for Terraform and OpenTofu. It
 preserves the underlying CLI while adding compact plan reviews, expandable
 sensitivity-aware diffs, and inline resource-level apply progress.

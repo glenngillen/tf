@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+  <defs>
+    <radialGradient id="glow"><stop stop-color="#bb66ff" stop-opacity=".28"/><stop offset="1" stop-color="#0b0911" stop-opacity="0"/></radialGradient>
+    <linearGradient id="text" x1="0" x2="1"><stop stop-color="#b69cff"/><stop offset="1" stop-color="#f5a1ff"/></linearGradient>
+    <pattern id="grid" width="48" height="48" patternUnits="userSpaceOnUse"><path d="M48 0H0V48" fill="none" stroke="#fff" stroke-opacity=".035"/></pattern>
+  </defs>
+  <rect width="1200" height="630" fill="#0b0911"/><rect width="1200" height="630" fill="url(#grid)"/><circle cx="1000" cy="80" r="460" fill="url(#glow)"/>
+  <rect x="86" y="90" width="78" height="78" rx="18" fill="#15111f" stroke="#b69cff" stroke-opacity=".6"/><text x="125" y="143" text-anchor="middle" fill="#b69cff" font-family="monospace" font-size="40" font-weight="700">tf</text>
+  <text x="86" y="288" fill="#f6f2ff" font-family="system-ui,sans-serif" font-size="73" font-weight="700" letter-spacing="-3">Your favourite IaC system,</text>
+  <text x="86" y="378" fill="url(#text)" font-family="system-ui,sans-serif" font-size="88" font-weight="700" letter-spacing="-4">simplified.</text>
+  <text x="90" y="465" fill="#938da6" font-family="monospace" font-size="24">Compact plans · Live applies · Detail on demand</text>
+  <rect x="90" y="523" width="12" height="12" rx="6" fill="#68e6aa"/><text x="120" y="536" fill="#b69cff" font-family="monospace" font-size="19">Terraform + OpenTofu</text>
+</svg>

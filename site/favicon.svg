@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#c5afff"/><stop offset="1" stop-color="#ed9bff"/></linearGradient></defs>
+  <rect width="64" height="64" rx="16" fill="#0b0911"/>
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="none" stroke="url(#g)" stroke-opacity=".65" stroke-width="2"/>
+  <text x="32" y="41" text-anchor="middle" fill="url(#g)" font-family="monospace" font-size="30" font-weight="700">tf</text>
+</svg>
