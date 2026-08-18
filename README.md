@@ -150,6 +150,20 @@ If a newly introduced apply flag has not yet been classified as planning-only
 or apply-time, `tf` prints a notice and safely falls back to the native engine
 UI rather than guessing or dropping it.
 
+## Engine compatibility
+
+The compatibility suite tests minimum and current baselines: Terraform 1.5.7
+and 1.15.8, plus OpenTofu 1.6.3 and 1.12.5. Releases between those baselines
+are supported. Newer releases are expected to work because unknown commands,
+flags, and JSON fields pass through without classification, but have not yet
+been certified by the suite.
+
+Run the same saved-plan and apply fixture against both engines locally:
+
+```sh
+make compatibility
+```
+
 Terraform is a trademark of HashiCorp, Inc. and/or IBM. This project is
 independent and is not affiliated with or endorsed by HashiCorp or IBM.
 

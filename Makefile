@@ -1,4 +1,4 @@
-.PHONY: build install test check
+.PHONY: build install test check compatibility
 
 build:
 	go build -o ./dist/tf ./cmd/tf
@@ -12,3 +12,7 @@ test:
 check:
 	go test ./...
 	go vet ./...
+
+compatibility: build
+	./scripts/compatibility.sh terraform
+	./scripts/compatibility.sh tofu

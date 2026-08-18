@@ -30,6 +30,12 @@ type PlanReadyMsg struct {
 	ExitCode int
 }
 
+type beginApplyMsg struct{}
+
+func beginApply() tea.Cmd {
+	return tea.Tick(100*time.Millisecond, func(time.Time) tea.Msg { return beginApplyMsg{} })
+}
+
 type activeResource struct {
 	address string
 	started time.Time
@@ -66,6 +72,8 @@ type PlanModel struct {
 	autoApply          bool
 	applyable          bool
 	decision           string
+	confirmingApply    bool
+	approvalAccepted   bool
 	details            map[string]terraformjson.ResourceChange
 	cursor             int
 	viewMode           string
@@ -163,6 +171,9 @@ func (m PlanModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.err = msg.Err
 		m.exitCode = msg.ExitCode
 		return m, tea.Quit
+	case beginApplyMsg:
+		m.decision = "apply"
+		return m, tea.Quit
 	case tea.KeyMsg:
 		if !m.done {
 			if msg.String() == "ctrl+c" {
@@ -229,6 +240,25 @@ func (m *PlanModel) ready(msg PlanReadyMsg) {
 }
 
 func (m PlanModel) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+	if m.confirmingApply {
+		switch msg.String() {
+		case "ctrl+a":
+			m.confirmingApply = false
+			m.approvalAccepted = true
+			return m, beginApply()
+		case "esc":
+			m.confirmingApply = false
+			return m, nil
+		case "q":
+			m.decision = "cancel"
+			return m, tea.Quit
+		case "ctrl+c":
+			m.decision = "interrupt"
+			return m, tea.Quit
+		default:
+			return m, nil
+		}
+	}
 	if m.filtering {
 		switch msg.String() {
 		case "enter", "esc":
@@ -330,8 +360,13 @@ func (m PlanModel) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		}
 	case "ctrl+a":
 		if m.applyMode && m.applyable && m.hasApplicableChanges() {
-			m.decision = "apply"
-			return m, tea.Quit
+			counts := changeCounts(m.changes)
+			if counts["replace"] > 0 || counts["delete"] > 0 {
+				m.confirmingApply = true
+				return m, nil
+			}
+			m.approvalAccepted = true
+			return m, beginApply()
 		}
 	}
 	return m, nil
@@ -465,6 +500,26 @@ func (m PlanModel) finalView() string {
 	}
 	body.WriteString(m.theme.Muted.Render(fmt.Sprintf("  %s", elapsed)))
 	body.WriteString("\n\n")
+	if m.approvalAccepted {
+		body.WriteString(" ")
+		body.WriteString(m.theme.Success.Render(m.icons.Success + " Approval received"))
+		body.WriteString("\n   ")
+		body.WriteString(m.theme.Muted.Render("Starting apply with the reviewed plan…"))
+		return body.String() + "\n"
+	}
+	if m.confirmingApply {
+		counts := changeCounts(m.changes)
+		body.WriteString(" ")
+		body.WriteString(m.theme.Replace.Render(m.icons.Warning + " Destructive changes require confirmation"))
+		body.WriteString("\n\n   ")
+		body.WriteString(m.theme.Replace.Render(fmt.Sprintf("%s will be replaced · %s destroyed", plural(counts["replace"], "resource"), plural(counts["delete"], "resource"))))
+		body.WriteString("\n\n   Press ")
+		body.WriteString(m.theme.Title.Render("Ctrl+A again"))
+		body.WriteString(" to apply this exact plan")
+		body.WriteString("\n   ")
+		body.WriteString(m.theme.Muted.Render("esc back   q cancel"))
+		return body.String() + "\n"
+	}
 	if m.viewMode == "detail" {
 		m.renderDetail(&body)
 		m.renderReviewFooter(&body)

@@ -396,8 +396,12 @@ func TestOutputOnlyPlanIsVisibleAndApplyable(t *testing.T) {
 		}
 	}
 	approved, cmd := model.handleKey(tea.KeyMsg{Type: tea.KeyCtrlA})
-	if approved.(PlanModel).Decision() != "apply" || cmd == nil {
+	if approved.(PlanModel).Decision() != "" || cmd == nil || !strings.Contains(approved.(PlanModel).View(), "Approval received") {
 		t.Fatal("output-only plan could not be approved")
+	}
+	started, quit := approved.(PlanModel).Update(cmd())
+	if started.(PlanModel).Decision() != "apply" || quit == nil {
+		t.Fatal("output-only plan did not start after acknowledgement")
 	}
 }
 
@@ -445,7 +449,7 @@ func TestActionOnlyPlanIsVisibleApplyableAndSensitiveSafe(t *testing.T) {
 		t.Fatalf("sensitive action configuration leaked:\n%s", view)
 	}
 	approved, cmd := model.handleKey(tea.KeyMsg{Type: tea.KeyCtrlA})
-	if approved.(PlanModel).Decision() != "apply" || cmd == nil {
+	if approved.(PlanModel).Decision() != "" || cmd == nil || !strings.Contains(approved.(PlanModel).View(), "Approval received") {
 		t.Fatal("action-only plan could not be approved")
 	}
 }
@@ -530,8 +534,61 @@ func TestApplyRequiresControlA(t *testing.T) {
 		t.Fatalf("plain a unexpectedly approved apply: %q", decision)
 	}
 	approved, cmd := model.handleKey(tea.KeyMsg{Type: tea.KeyCtrlA})
-	if decision := approved.(PlanModel).Decision(); decision != "apply" || cmd == nil {
-		t.Fatalf("ctrl+a did not approve apply: decision=%q cmd=%v", decision, cmd)
+	if decision := approved.(PlanModel).Decision(); decision != "" || cmd == nil {
+		t.Fatalf("ctrl+a did not acknowledge apply: decision=%q cmd=%v", decision, cmd)
+	}
+	if view := approved.(PlanModel).View(); !strings.Contains(view, "Approval received") || !strings.Contains(view, "Starting apply") {
+		t.Fatalf("apply acknowledgement was not visible:\n%s", view)
+	}
+	started, quit := approved.(PlanModel).Update(cmd())
+	if decision := started.(PlanModel).Decision(); decision != "apply" || quit == nil {
+		t.Fatalf("acknowledged apply did not start: decision=%q cmd=%v", decision, quit)
+	}
+}
+
+func TestDestructivePlanRequiresSecondControlA(t *testing.T) {
+	model := NewPlanModel("ascii")
+	model.ConfigureReview(true, true)
+	model.ready(PlanReadyMsg{Plan: terraformjson.Plan{
+		Applyable: true,
+		ResourceChanges: []terraformjson.ResourceChange{
+			{Address: "terraform_data.replaced", Change: terraformjson.DetailedChange{Actions: []string{"delete", "create"}}},
+			{Address: "terraform_data.destroyed", Change: terraformjson.DetailedChange{Actions: []string{"delete"}}},
+		},
+	}})
+
+	confirming, cmd := model.handleKey(tea.KeyMsg{Type: tea.KeyCtrlA})
+	confirmation := confirming.(PlanModel)
+	if confirmation.Decision() != "" || cmd != nil {
+		t.Fatalf("destructive plan applied without confirmation: decision=%q cmd=%v", confirmation.Decision(), cmd)
+	}
+	for _, expected := range []string{"Destructive changes require confirmation", "1 resource will be replaced", "1 resource destroyed", "Ctrl+A again", "esc back"} {
+		if view := confirmation.View(); !strings.Contains(view, expected) {
+			t.Fatalf("confirmation missing %q:\n%s", expected, view)
+		}
+	}
+
+	approved, cmd := confirmation.handleKey(tea.KeyMsg{Type: tea.KeyCtrlA})
+	if cmd == nil || !strings.Contains(approved.(PlanModel).View(), "Approval received") {
+		t.Fatal("second ctrl+a did not acknowledge destructive apply")
+	}
+	started, quit := approved.(PlanModel).Update(cmd())
+	if started.(PlanModel).Decision() != "apply" || quit == nil {
+		t.Fatal("confirmed destructive apply did not start")
+	}
+}
+
+func TestDestructiveConfirmationCanReturnToReview(t *testing.T) {
+	model := NewPlanModel("ascii")
+	model.ConfigureReview(true, true)
+	model.ready(PlanReadyMsg{Plan: terraformjson.Plan{
+		Applyable:       true,
+		ResourceChanges: []terraformjson.ResourceChange{{Address: "terraform_data.destroyed", Change: terraformjson.DetailedChange{Actions: []string{"delete"}}}},
+	}})
+	confirming, _ := model.handleKey(tea.KeyMsg{Type: tea.KeyCtrlA})
+	returned, cmd := confirming.(PlanModel).handleKey(key("esc"))
+	if cmd != nil || returned.(PlanModel).Decision() != "" || strings.Contains(returned.(PlanModel).View(), "Destructive changes require confirmation") {
+		t.Fatal("escape did not return to plan review")
 	}
 }
 
