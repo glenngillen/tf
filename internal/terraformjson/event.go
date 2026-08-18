@@ -9,16 +9,17 @@ import (
 )
 
 type Event struct {
-	Level      string          `json:"@level"`
-	Message    string          `json:"@message"`
-	Module     string          `json:"@module"`
-	Type       string          `json:"type"`
-	UIVersion  string          `json:"ui"`
-	Change     *Change         `json:"change,omitempty"`
-	Hook       *Hook           `json:"hook,omitempty"`
-	Diagnostic *Diagnostic     `json:"diagnostic,omitempty"`
-	Changes    *ChangeSummary  `json:"changes,omitempty"`
-	Raw        json.RawMessage `json:"-"`
+	Level      string                 `json:"@level"`
+	Message    string                 `json:"@message"`
+	Module     string                 `json:"@module"`
+	Type       string                 `json:"type"`
+	UIVersion  string                 `json:"ui"`
+	Change     *Change                `json:"change,omitempty"`
+	Hook       *Hook                  `json:"hook,omitempty"`
+	Diagnostic *Diagnostic            `json:"diagnostic,omitempty"`
+	Changes    *ChangeSummary         `json:"changes,omitempty"`
+	Outputs    map[string]OutputValue `json:"outputs,omitempty"`
+	Raw        json.RawMessage        `json:"-"`
 }
 
 type Diagnostic struct {

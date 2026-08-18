@@ -3,9 +3,8 @@
 > **tf — your favourite IaC system, simplified.**
 
 `tf` is an independent, open-source interface for Terraform and OpenTofu. It
-preserves the underlying CLI while adding focused, compact plan reviews.
-Expandable resource diffs and polished inline apply progress are next on the
-roadmap.
+preserves the underlying CLI while adding compact plan reviews, expandable
+sensitivity-aware diffs, and inline resource-level apply progress.
 
 Enhanced planning is available now. In an interactive terminal, `tf plan`
 consumes the engine's machine-readable event stream and renders refresh work
@@ -83,6 +82,50 @@ Icon precedence is:
 An explicit, unverified Nerd Font selection is honored, with a final hint to
 run `tf icons`. If `TF_ICONS` remains set, it intentionally overrides a saved
 fallback.
+
+### Plan review
+
+Interactive plans create a managed saved-plan artifact, stream refresh work in
+place, then inspect the artifact with `show -json`:
+
+```sh
+tf plan
+tf plan -out=release.tfplan
+```
+
+Review controls:
+
+```text
+↑/↓ or j/k   navigate resources or scroll an expanded diff
+enter        expand or collapse the selected resource
+/            filter by address, resource type, or action
+w            show grouped warnings
+l            show the raw Terraform event log
+q            close the review
+```
+
+Attribute diffs recursively handle nested collections, sensitive masks, and
+values that remain unknown until apply. Automatically managed plan files are
+removed after review; an explicit `-out` file is retained.
+
+### Apply
+
+`tf apply` plans first, presents the exact artifact for review, and applies
+that same file only after `a` is pressed:
+
+```sh
+tf apply
+tf apply release.tfplan
+```
+
+During apply, active resources remain visible with spinners and elapsed time.
+Failures are pinned above pending work, while successful resources collapse
+into a completion count. `-auto-approve` preserves automation semantics by
+continuing after the plan is ready without waiting for review.
+
+If a newly introduced apply flag has not yet been classified as planning-only
+or apply-time, `tf` prints a notice and safely falls back to the native engine
+UI rather than guessing or dropping it.
 
 Terraform is a trademark of HashiCorp, Inc. and/or IBM. This project is
 independent and is not affiliated with or endorsed by HashiCorp or IBM.

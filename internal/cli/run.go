@@ -43,7 +43,14 @@ func Run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.
 	}
 
 	if planIndex := commandIndex(engineArgs, "plan"); planIndex >= 0 && shouldEnhance(opts.ui, stdout) && !hasJSONFlag(engineArgs[planIndex+1:]) {
-		return enhancedPlan(ctx, opts, engineArgs, planIndex, stdin, stdout, stderr)
+		return enhancedPlan(ctx, opts, engineArgs, planIndex, stdin, stdout, stderr, false, false)
+	}
+	if applyIndex := commandIndex(engineArgs, "apply"); applyIndex >= 0 && shouldEnhance(opts.ui, stdout) && !hasJSONFlag(engineArgs[applyIndex+1:]) {
+		if unsupported := unsupportedApplyFlag(engineArgs, applyIndex); unsupported != "" {
+			fmt.Fprintf(stderr, "tf: %s is not yet classified for enhanced apply; using the native engine UI\n", unsupported)
+			return proxy(ctx, opts.engine, engineArgs, stdin, stdout, stderr)
+		}
+		return enhancedApply(ctx, opts, engineArgs, applyIndex, stdin, stdout, stderr)
 	}
 
 	return proxy(ctx, opts.engine, engineArgs, stdin, stdout, stderr)
@@ -78,15 +85,20 @@ func hasJSONFlag(args []string) bool {
 	return false
 }
 
-func enhancedPlan(ctx context.Context, opts options, args []string, planIndex int, stdin io.Reader, stdout, stderr io.Writer) error {
+func enhancedPlan(ctx context.Context, opts options, args []string, planIndex int, stdin io.Reader, stdout, stderr io.Writer, applyMode, autoApply bool) error {
+	planCtx, cancelPlan := context.WithCancel(ctx)
+	defer cancelPlan()
 	path, err := exec.LookPath(opts.engine)
 	if err != nil {
 		return fmt.Errorf("find engine %q: %w", opts.engine, err)
 	}
 
-	enhancedArgs := append([]string(nil), args...)
-	enhancedArgs = append(enhancedArgs[:planIndex+1], append([]string{"-json"}, enhancedArgs[planIndex+1:]...)...)
-	cmd := exec.CommandContext(ctx, path, enhancedArgs...)
+	prepared, err := preparePlan(args, planIndex)
+	if err != nil {
+		return err
+	}
+	defer prepared.cleanup()
+	cmd := exec.CommandContext(planCtx, path, prepared.args...)
 	cmd.Stdin = stdin
 	cmd.Env = os.Environ()
 	var engineStderr bytes.Buffer
@@ -100,7 +112,13 @@ func enhancedPlan(ctx context.Context, opts options, args []string, planIndex in
 	}
 
 	model := tfui.NewPlanModel(opts.icons, opts.icons == "nerd" && !opts.iconsVerified)
-	program := tea.NewProgram(model, tea.WithOutput(stdout), tea.WithInput(nil))
+	interactive := interactiveIO(stdin, stdout)
+	model.ConfigureReview(interactive, applyMode, autoApply)
+	programOptions := []tea.ProgramOption{tea.WithOutput(stdout), tea.WithInput(nil)}
+	if interactive {
+		programOptions = []tea.ProgramOption{tea.WithOutput(stdout), tea.WithInput(stdin)}
+	}
+	program := tea.NewProgram(model, programOptions...)
 	result := make(chan error, 1)
 	go func() {
 		decodeErr := terraformjson.Decode(stream, func(event terraformjson.Event) error {
@@ -114,14 +132,41 @@ func enhancedPlan(ctx context.Context, opts options, args []string, planIndex in
 			finalErr = decodeErr
 			exitCode = 1
 		}
-		program.Send(tfui.PlanFinishedMsg{Err: finalErr, ExitCode: exitCode})
-		result <- finalErr
+		returnErr := finalErr
+		var plan terraformjson.Plan
+		if finalErr == nil || exitCode == 2 {
+			plan, finalErr = readSavedPlan(planCtx, opts.engine, args, planIndex, prepared.path)
+			if finalErr != nil {
+				exitCode = 1
+				returnErr = finalErr
+			}
+		}
+		program.Send(tfui.PlanReadyMsg{Plan: plan, Err: finalErr, ExitCode: exitCode})
+		result <- returnErr
 	}()
 
-	if _, err := program.Run(); err != nil {
+	finalModel, err := program.Run()
+	if err != nil {
 		return fmt.Errorf("render plan: %w", err)
 	}
+	interruptedByUser := false
+	if review, ok := finalModel.(tfui.PlanModel); ok && review.Decision() == "interrupt" {
+		interruptedByUser = true
+		if !review.Done() {
+			cancelPlan()
+		}
+	}
 	runErr := <-result
+	if interruptedByUser {
+		return &ExitError{Code: 130}
+	}
+	if applyMode && (runErr == nil || commandExitCode(runErr) == 2) {
+		review, ok := finalModel.(tfui.PlanModel)
+		if ok && review.Decision() == "apply" {
+			return enhancedApplySavedPlan(ctx, opts, args, planIndex, prepared.path, stdin, stdout, stderr)
+		}
+		return nil
+	}
 	if runErr == nil {
 		return nil
 	}
@@ -162,15 +207,15 @@ func proxy(ctx context.Context, engine string, args []string, stdin io.Reader, s
 	if err == nil {
 		return nil
 	}
-	var engineErr *exec.ExitError
-	if errors.As(err, &engineErr) {
-		return &ExitError{Code: engineErr.ExitCode()}
-	}
-	if errors.Is(err, context.Canceled) {
+	if errors.Is(ctx.Err(), context.Canceled) {
 		if runtime.GOOS == "windows" {
 			return &ExitError{Code: 1}
 		}
 		return &ExitError{Code: 130}
+	}
+	var engineErr *exec.ExitError
+	if errors.As(err, &engineErr) {
+		return &ExitError{Code: engineErr.ExitCode()}
 	}
 	return fmt.Errorf("run %q: %w", engine, err)
 }

@@ -5,6 +5,9 @@ package ui
 import (
 	"strings"
 	"testing"
+	"time"
+
+	tea "github.com/charmbracelet/bubbletea"
 
 	"tf/internal/terraformjson"
 )
@@ -107,6 +110,104 @@ func TestPlanModelHintsWhenNerdFontIsUnverified(t *testing.T) {
 	if view := model.View(); !strings.Contains(view, "run `tf icons`") {
 		t.Fatalf("missing Nerd Font verification hint:\n%s", view)
 	}
+}
+
+func TestPlanReviewExpandsDetailedDiff(t *testing.T) {
+	model := NewPlanModel("ascii")
+	model.ConfigureReview(true, false)
+	model.ready(PlanReadyMsg{Plan: terraformjson.Plan{
+		Applyable: true,
+		ResourceChanges: []terraformjson.ResourceChange{{
+			Address: "terraform_data.example", Type: "terraform_data", Name: "example",
+			Change: terraformjson.DetailedChange{
+				Actions: []string{"update"},
+				Before:  map[string]any{"input": "old"},
+				After:   map[string]any{"input": "new"},
+			},
+		}},
+	}})
+	updated, _ := model.handleKey(key("enter"))
+	view := updated.(PlanModel).View()
+	for _, expected := range []string{"terraform_data.example", "input", "\"old\"", "\"new\""} {
+		if !strings.Contains(view, expected) {
+			t.Fatalf("expanded diff missing %q:\n%s", expected, view)
+		}
+	}
+}
+
+func TestPlanCanBeCancelledWhileRunning(t *testing.T) {
+	model := NewPlanModel("ascii")
+	updated, cmd := model.Update(tea.KeyMsg{Type: tea.KeyCtrlC})
+	result := updated.(PlanModel)
+	if result.Decision() != "interrupt" || cmd == nil {
+		t.Fatalf("running plan did not request cancellation: decision=%q cmd=%v", result.Decision(), cmd)
+	}
+}
+
+func TestAutoApprovedPlanChoosesApply(t *testing.T) {
+	model := NewPlanModel("ascii")
+	model.ConfigureReview(true, true, true)
+	updated, cmd := model.Update(PlanReadyMsg{Plan: terraformjson.Plan{
+		Applyable:       true,
+		ResourceChanges: []terraformjson.ResourceChange{{Address: "terraform_data.example", Change: terraformjson.DetailedChange{Actions: []string{"create"}}}},
+	}})
+	result := updated.(PlanModel)
+	if result.Decision() != "apply" || cmd == nil {
+		t.Fatalf("auto-approved plan decision=%q cmd=%v", result.Decision(), cmd)
+	}
+}
+
+func TestRefreshResourcesUseCompactRows(t *testing.T) {
+	model := NewPlanModel("ascii")
+	model.active["terraform_data.first"] = activeResource{address: "terraform_data.first", started: time.Now().Add(-2 * time.Second)}
+	model.active["terraform_data.second"] = activeResource{address: "terraform_data.second", started: time.Now().Add(-time.Second)}
+	view := model.progressView()
+	first := strings.Index(view, "terraform_data.first")
+	second := strings.Index(view, "terraform_data.second")
+	if first < 0 || second < 0 || second <= first {
+		t.Fatalf("active resources missing or misordered:\n%s", view)
+	}
+	if lines := strings.Count(view[first:second], "\n"); lines != 1 {
+		t.Fatalf("active resource rows contain %d line breaks, want 1:\n%s", lines, view)
+	}
+}
+
+func TestRefreshExplainsRecentlyStartedResources(t *testing.T) {
+	model := NewPlanModel("ascii")
+	model.active["terraform_data.recent"] = activeResource{address: "terraform_data.recent", started: time.Now()}
+	view := model.progressView()
+	for _, expected := range []string{"1 active (0 long-running)", "1 active operation started recently"} {
+		if !strings.Contains(view, expected) {
+			t.Fatalf("refresh output missing %q:\n%s", expected, view)
+		}
+	}
+}
+
+func TestNoChangeApplyRendersOutputsWithoutReviewFooter(t *testing.T) {
+	model := NewPlanModel("ascii")
+	model.ConfigureReview(true, true)
+	model.ready(PlanReadyMsg{Plan: terraformjson.Plan{PlannedValues: terraformjson.PlannedValues{Outputs: map[string]terraformjson.OutputValue{
+		"base_url": {Value: "https://example.test"},
+		"token":    {Sensitive: true, Value: "must-not-leak"},
+	}}}})
+	view := model.View()
+	for _, expected := range []string{"Apply complete", "Outputs  2", "base_url", "https://example.test", "(sensitive)"} {
+		if !strings.Contains(view, expected) {
+			t.Fatalf("no-change apply missing %q:\n%s", expected, view)
+		}
+	}
+	for _, forbidden := range []string{"must-not-leak", "apply unavailable", "↑/↓ navigate"} {
+		if strings.Contains(view, forbidden) {
+			t.Fatalf("no-change apply contains %q:\n%s", forbidden, view)
+		}
+	}
+}
+
+func key(value string) tea.KeyMsg {
+	if value == "enter" {
+		return tea.KeyMsg{Type: tea.KeyEnter}
+	}
+	return tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(value)}
 }
 
 type fakeError struct{}

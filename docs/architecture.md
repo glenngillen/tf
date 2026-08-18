@@ -35,6 +35,23 @@ The intended safe workflow is:
 4. Collect approval in `tf`.
 5. Apply the exact saved plan with machine-readable progress enabled.
 
+Managed plan files live in a private temporary directory and are removed after
+the review/apply lifecycle. User-provided `-out` files are never removed. A
+saved plan passed directly to `tf apply` is inspected before execution.
+
+Apply flags are classified by phase. Planning inputs such as variables and
+targets are used only to create the artifact; execution controls such as
+locking and parallelism are forwarded to saved-plan apply. An unknown apply
+flag causes a transparent fallback to the native UI so a future Terraform or
+OpenTofu release cannot silently change infrastructure under guessed
+semantics.
+
+The review renderer derives attribute changes from `show -json`. Sensitive
+masks are applied before formatting, unknown values receive an explicit marker,
+and replacements remain a distinct action. Apply rendering consumes
+resource-addressed lifecycle events and maintains pending, running, failed, and
+complete state without emitting heartbeat lines into permanent scrollback.
+
 ## Presentation
 
 Presentation uses semantic design tokens and icon names. Icon themes provide

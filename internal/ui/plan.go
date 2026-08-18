@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/charmbracelet/bubbles/spinner"
+	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 
@@ -18,6 +19,12 @@ import (
 type EngineEventMsg terraformjson.Event
 
 type PlanFinishedMsg struct {
+	Err      error
+	ExitCode int
+}
+
+type PlanReadyMsg struct {
+	Plan     terraformjson.Plan
 	Err      error
 	ExitCode int
 }
@@ -35,21 +42,36 @@ type diagnosticGroup struct {
 }
 
 type PlanModel struct {
-	theme       Theme
-	icons       Icons
-	spinner     spinner.Model
-	started     time.Time
-	width       int
-	active      map[string]activeResource
-	checked     map[string]struct{}
-	dataReads   map[string]struct{}
-	changes     []terraformjson.Change
-	diagnostics map[string]*diagnosticGroup
-	phase       string
-	done        bool
-	err         error
-	exitCode    int
-	iconHint    bool
+	theme        Theme
+	icons        Icons
+	spinner      spinner.Model
+	started      time.Time
+	duration     time.Duration
+	width        int
+	height       int
+	active       map[string]activeResource
+	checked      map[string]struct{}
+	dataReads    map[string]struct{}
+	changes      []terraformjson.Change
+	diagnostics  map[string]*diagnosticGroup
+	phase        string
+	done         bool
+	err          error
+	exitCode     int
+	iconHint     bool
+	interactive  bool
+	applyMode    bool
+	autoApply    bool
+	applyable    bool
+	decision     string
+	details      map[string]terraformjson.ResourceChange
+	cursor       int
+	viewMode     string
+	filtering    bool
+	filter       textinput.Model
+	logs         []string
+	detailScroll int
+	outputs      map[string]terraformjson.OutputValue
 }
 
 func NewPlanModel(iconMode string, iconHint ...bool) PlanModel {
@@ -59,6 +81,10 @@ func NewPlanModel(iconMode string, iconHint ...bool) PlanModel {
 	s := spinner.New()
 	s.Spinner = spinner.Dot
 	s.Style = lipgloss.NewStyle().Foreground(lipgloss.Color("#A78BFA"))
+	filter := textinput.New()
+	filter.Prompt = "/ "
+	filter.Placeholder = "filter resources"
+	filter.CharLimit = 160
 	model := PlanModel{
 		theme:       DefaultTheme(),
 		icons:       IconTheme(iconMode),
@@ -69,6 +95,9 @@ func NewPlanModel(iconMode string, iconHint ...bool) PlanModel {
 		dataReads:   make(map[string]struct{}),
 		diagnostics: make(map[string]*diagnosticGroup),
 		phase:       "refresh",
+		details:     make(map[string]terraformjson.ResourceChange),
+		viewMode:    "summary",
+		filter:      filter,
 	}
 	if len(iconHint) > 0 {
 		model.iconHint = iconHint[0]
@@ -76,28 +105,172 @@ func NewPlanModel(iconMode string, iconHint ...bool) PlanModel {
 	return model
 }
 
+func (m *PlanModel) ConfigureReview(interactive, applyMode bool, autoApply ...bool) {
+	m.interactive = interactive
+	m.applyMode = applyMode
+	if len(autoApply) > 0 {
+		m.autoApply = autoApply[0]
+	}
+}
+
+func (m *PlanModel) LoadPlan(plan terraformjson.Plan) {
+	m.ready(PlanReadyMsg{Plan: plan})
+}
+
+func (m PlanModel) Decision() string { return m.decision }
+func (m PlanModel) Done() bool       { return m.done }
+
 func (m PlanModel) Init() tea.Cmd { return m.spinner.Tick }
 
 func (m PlanModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
 		m.width = msg.Width
+		m.height = msg.Height
 	case spinner.TickMsg:
+		if m.done {
+			return m, nil
+		}
 		var cmd tea.Cmd
 		m.spinner, cmd = m.spinner.Update(msg)
 		return m, cmd
 	case EngineEventMsg:
 		m.consume(terraformjson.Event(msg))
+	case PlanReadyMsg:
+		m.ready(msg)
+		if m.autoApply && m.err == nil && len(m.changes) > 0 && m.applyable {
+			m.decision = "apply"
+			return m, tea.Quit
+		}
+		if !m.interactive || m.err != nil || len(m.changes) == 0 {
+			return m, tea.Quit
+		}
 	case PlanFinishedMsg:
 		m.done = true
+		m.duration = time.Since(m.started)
 		m.err = msg.Err
 		m.exitCode = msg.ExitCode
 		return m, tea.Quit
+	case tea.KeyMsg:
+		if !m.done {
+			if msg.String() == "ctrl+c" {
+				m.decision = "interrupt"
+				return m, tea.Quit
+			}
+			return m, nil
+		}
+		return m.handleKey(msg)
+	}
+	if m.filtering {
+		var cmd tea.Cmd
+		m.filter, cmd = m.filter.Update(msg)
+		return m, cmd
+	}
+	return m, nil
+}
+
+func (m *PlanModel) ready(msg PlanReadyMsg) {
+	m.done = true
+	m.duration = time.Since(m.started)
+	m.err = msg.Err
+	m.exitCode = msg.ExitCode
+	m.applyable = msg.Plan.Applyable
+	m.outputs = msg.Plan.PlannedValues.Outputs
+	if msg.Err != nil {
+		return
+	}
+	var changes []terraformjson.Change
+	for _, detail := range msg.Plan.ResourceChanges {
+		action := detail.Action()
+		if action == "no-op" || action == "unknown" {
+			continue
+		}
+		m.details[detail.Address] = detail
+		changes = append(changes, terraformjson.Change{
+			Resource: terraformjson.Resource{Address: detail.Address, Module: detail.ModuleAddress, Type: detail.Type, Name: detail.Name, Key: detail.Index},
+			Action:   action,
+		})
+	}
+	if len(changes) > 0 || len(msg.Plan.ResourceChanges) > 0 {
+		m.changes = changes
+	}
+}
+
+func (m PlanModel) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+	if m.filtering {
+		switch msg.String() {
+		case "enter", "esc":
+			m.filtering = false
+			m.filter.Blur()
+			m.cursor = 0
+			return m, nil
+		}
+		var cmd tea.Cmd
+		m.filter, cmd = m.filter.Update(msg)
+		return m, cmd
+	}
+
+	switch msg.String() {
+	case "ctrl+c":
+		m.decision = "interrupt"
+		return m, tea.Quit
+	case "q":
+		m.decision = "cancel"
+		return m, tea.Quit
+	case "up", "k":
+		if m.viewMode == "detail" {
+			if m.detailScroll > 0 {
+				m.detailScroll--
+			}
+		} else if m.cursor > 0 {
+			m.cursor--
+		}
+	case "down", "j":
+		if m.viewMode == "detail" {
+			if detail, ok := m.selectedDetail(); ok && m.detailScroll < len(terraformjson.Diff(detail))-1 {
+				m.detailScroll++
+			}
+		} else if m.cursor < len(m.filteredChanges())-1 {
+			m.cursor++
+		}
+	case "enter":
+		if m.viewMode == "detail" {
+			m.viewMode = "summary"
+		} else if len(m.filteredChanges()) > 0 {
+			m.viewMode = "detail"
+			m.detailScroll = 0
+		}
+	case "esc":
+		m.viewMode = "summary"
+	case "/":
+		m.filtering = true
+		m.filter.Focus()
+		return m, textinput.Blink
+	case "w":
+		if m.viewMode == "warnings" {
+			m.viewMode = "summary"
+		} else {
+			m.viewMode = "warnings"
+		}
+	case "l":
+		if m.viewMode == "logs" {
+			m.viewMode = "summary"
+		} else {
+			m.viewMode = "logs"
+		}
+	case "a":
+		if m.applyMode && m.applyable {
+			m.decision = "apply"
+			return m, tea.Quit
+		}
 	}
 	return m, nil
 }
 
 func (m *PlanModel) consume(event terraformjson.Event) {
+	if event.Message != "" {
+		m.logs = append(m.logs, event.Message)
+	}
 	switch event.Type {
 	case "refresh_start":
 		m.start(event, "refresh")
@@ -177,9 +350,6 @@ func (m PlanModel) progressView() string {
 	} else {
 		body.WriteString(" Refreshing infrastructure")
 	}
-	body.WriteString("\n   ")
-	body.WriteString(m.theme.Muted.Render(fmt.Sprintf("%d resources checked  ·  %d active  ·  %d data sources", len(m.checked), len(m.active), len(m.dataReads))))
-
 	active := make([]activeResource, 0, len(m.active))
 	for _, resource := range m.active {
 		if time.Since(resource.started) >= 750*time.Millisecond {
@@ -187,48 +357,91 @@ func (m PlanModel) progressView() string {
 		}
 	}
 	sort.Slice(active, func(i, j int) bool { return active[i].started.Before(active[j].started) })
+	body.WriteString("\n   ")
+	body.WriteString(m.theme.Muted.Render(fmt.Sprintf("%d resources checked  ·  %d active (%d long-running)  ·  %d data sources", len(m.checked), len(m.active), len(active), len(m.dataReads))))
 	limit := min(6, len(active))
-	for _, resource := range active[:limit] {
-		body.WriteString("\n\n   ")
+	for index, resource := range active[:limit] {
+		if index == 0 {
+			body.WriteString("\n\n   ")
+		} else {
+			body.WriteString("\n   ")
+		}
 		body.WriteString(m.theme.Muted.Render(m.icons.Running))
 		body.WriteString(" ")
 		body.WriteString(shorten(resource.address, max(30, m.width-16)))
 		body.WriteString(m.theme.Muted.Render(fmt.Sprintf("  %s", time.Since(resource.started).Round(time.Second))))
 	}
-	if len(active) > limit {
-		body.WriteString(m.theme.Muted.Render(fmt.Sprintf("\n\n     … and %d more", len(active)-limit)))
+	omitted := len(m.active) - limit
+	if omitted > 0 && limit == 0 {
+		body.WriteString(m.theme.Muted.Render(fmt.Sprintf("\n\n     … %s started recently", plural(omitted, "active operation"))))
+	} else if omitted > 0 {
+		body.WriteString(m.theme.Muted.Render(fmt.Sprintf("\n     … and %d more active", omitted)))
 	}
 	body.WriteString("\n")
 	return body.String()
 }
 
 func (m PlanModel) finalView() string {
-	elapsed := time.Since(m.started).Round(100 * time.Millisecond)
+	elapsed := m.duration.Round(100 * time.Millisecond)
 	var body strings.Builder
 	body.WriteString(m.theme.Title.Render("tf"))
 	body.WriteString("  ")
 	if m.err != nil && m.exitCode != 2 {
 		body.WriteString(m.theme.Failure.Render("Plan failed"))
+	} else if m.applyMode && len(m.changes) == 0 {
+		body.WriteString(m.theme.Success.Render("Apply complete"))
 	} else {
 		body.WriteString(m.theme.Success.Render("Plan complete"))
 	}
 	body.WriteString(m.theme.Muted.Render(fmt.Sprintf("  %s", elapsed)))
 	body.WriteString("\n\n")
+	if m.viewMode == "detail" {
+		m.renderDetail(&body)
+		m.renderReviewFooter(&body)
+		return body.String() + "\n"
+	}
+	if m.viewMode == "warnings" {
+		m.renderDiagnostics(&body)
+		m.renderReviewFooter(&body)
+		return body.String() + "\n"
+	}
+	if m.viewMode == "logs" {
+		m.renderLogs(&body)
+		m.renderReviewFooter(&body)
+		return body.String() + "\n"
+	}
 
-	changes := sortedChanges(m.changes)
+	changes := m.filteredChanges()
 	if len(changes) == 0 && m.err == nil {
-		body.WriteString(" ")
-		body.WriteString(m.theme.Success.Render(m.icons.Success + " Infrastructure is up to date"))
-		body.WriteString("\n   ")
-		body.WriteString(m.theme.Muted.Render(fmt.Sprintf("%d resources checked · no changes", len(m.checked))))
+		if m.filter.Value() != "" && len(m.changes) > 0 {
+			body.WriteString(m.theme.Muted.Render(fmt.Sprintf(" No resources match %q", m.filter.Value())))
+		} else {
+			body.WriteString(" ")
+			body.WriteString(m.theme.Success.Render(m.icons.Success + " Infrastructure is up to date"))
+			body.WriteString("\n   ")
+			body.WriteString(m.theme.Muted.Render(fmt.Sprintf("%d resources checked · no changes", len(m.checked))))
+		}
 	} else if len(changes) > 0 {
-		counts := changeCounts(changes)
-		body.WriteString(fmt.Sprintf(" %d changes", len(changes)))
+		counts := changeCounts(m.changes)
+		body.WriteString(fmt.Sprintf(" %d changes", len(m.changes)))
 		body.WriteString(m.theme.Muted.Render(fmt.Sprintf("  ·  %d create  ·  %d update  ·  %d replace  ·  %d destroy", counts["create"], counts["update"], counts["replace"], counts["delete"])))
-		for _, change := range changes {
+		start, end := m.changeWindow(len(changes))
+		for index := start; index < end; index++ {
+			change := changes[index]
 			body.WriteString("\n\n   ")
+			if m.interactive && index == m.cursor {
+				body.WriteString(m.theme.Title.Render(m.icons.Inspect + " "))
+			} else {
+				body.WriteString("  ")
+			}
 			body.WriteString(m.renderChange(change))
 		}
+		if end < len(changes) {
+			body.WriteString(m.theme.Muted.Render(fmt.Sprintf("\n\n     … %d more", len(changes)-end)))
+		}
+	}
+	if m.applyMode && len(m.changes) == 0 {
+		renderOutputs(&body, m.outputs, m.theme, m.width)
 	}
 
 	m.renderDiagnostics(&body)
@@ -236,8 +449,144 @@ func (m PlanModel) finalView() string {
 		body.WriteString("\n\n ")
 		body.WriteString(m.theme.Muted.Render("Nerd Font mode is unverified · run `tf icons` to confirm or fall back"))
 	}
+	if m.filtering {
+		body.WriteString("\n\n ")
+		body.WriteString(m.filter.View())
+	}
+	m.renderReviewFooter(&body)
 	body.WriteString("\n")
 	return body.String()
+}
+
+func (m PlanModel) filteredChanges() []terraformjson.Change {
+	changes := sortedChanges(m.changes)
+	query := strings.ToLower(strings.TrimSpace(m.filter.Value()))
+	if query == "" {
+		return changes
+	}
+	filtered := make([]terraformjson.Change, 0, len(changes))
+	for _, change := range changes {
+		haystack := strings.ToLower(change.Resource.Address + " " + change.Action + " " + change.Resource.Type)
+		if strings.Contains(haystack, query) {
+			filtered = append(filtered, change)
+		}
+	}
+	return filtered
+}
+
+func (m PlanModel) changeWindow(length int) (int, int) {
+	limit := 12
+	if m.height > 12 {
+		limit = max(4, (m.height-10)/2)
+	}
+	if length <= limit {
+		return 0, length
+	}
+	start := m.cursor - limit/2
+	if start < 0 {
+		start = 0
+	}
+	if start+limit > length {
+		start = length - limit
+	}
+	return start, start + limit
+}
+
+func (m PlanModel) renderDetail(body *strings.Builder) {
+	changes := m.filteredChanges()
+	if len(changes) == 0 {
+		body.WriteString(m.theme.Muted.Render(" No selected resource"))
+		return
+	}
+	index := min(m.cursor, len(changes)-1)
+	change := changes[index]
+	body.WriteString(" ")
+	body.WriteString(m.renderChange(change))
+	detail, ok := m.details[change.Resource.Address]
+	if !ok {
+		body.WriteString("\n\n   ")
+		body.WriteString(m.theme.Muted.Render("Detailed plan data is unavailable for this resource."))
+		return
+	}
+	if reason := detail.Change.ActionReason; reason != "" {
+		body.WriteString("\n   ")
+		body.WriteString(m.theme.Replace.Render(strings.ReplaceAll(reason, "_", " ")))
+	}
+	lines := terraformjson.Diff(detail)
+	if len(lines) == 0 {
+		body.WriteString("\n\n   ")
+		body.WriteString(m.theme.Muted.Render("No attribute-level differences to display."))
+		return
+	}
+	limit := len(lines)
+	if m.height > 0 {
+		limit = min(limit, max(5, m.height-9))
+	}
+	start := min(m.detailScroll, max(0, len(lines)-1))
+	end := min(len(lines), start+limit)
+	for _, line := range lines[start:end] {
+		body.WriteString("\n\n   ")
+		body.WriteString(m.renderDiffLine(line))
+	}
+	if end < len(lines) {
+		body.WriteString(m.theme.Muted.Render(fmt.Sprintf("\n\n     … %d more attributes", len(lines)-end)))
+	}
+}
+
+func (m PlanModel) selectedDetail() (terraformjson.ResourceChange, bool) {
+	changes := m.filteredChanges()
+	if len(changes) == 0 {
+		return terraformjson.ResourceChange{}, false
+	}
+	change := changes[min(m.cursor, len(changes)-1)]
+	detail, ok := m.details[change.Resource.Address]
+	return detail, ok
+}
+
+func (m PlanModel) renderDiffLine(line terraformjson.DiffLine) string {
+	path := m.theme.Muted.Render(line.Path)
+	switch line.Kind {
+	case "create":
+		return m.theme.Create.Render(m.icons.Create+" ") + path + "  " + m.theme.Create.Render(line.After)
+	case "delete":
+		return m.theme.Destroy.Render(m.icons.Destroy+" ") + path + "  " + m.theme.Destroy.Render(line.Before)
+	default:
+		return m.theme.Update.Render(m.icons.Update+" ") + path + "  " + m.theme.Destroy.Render(line.Before) + m.theme.Muted.Render(" → ") + m.theme.Create.Render(line.After)
+	}
+}
+
+func (m PlanModel) renderLogs(body *strings.Builder) {
+	body.WriteString(m.theme.Title.Render(" Raw Terraform events"))
+	limit := 20
+	if m.height > 8 {
+		limit = m.height - 8
+	}
+	start := max(0, len(m.logs)-limit)
+	for _, line := range m.logs[start:] {
+		body.WriteString("\n   ")
+		body.WriteString(m.theme.Muted.Render(shorten(line, max(30, m.width-6))))
+	}
+	if len(m.logs) == 0 {
+		body.WriteString("\n   " + m.theme.Muted.Render("No log messages."))
+	}
+}
+
+func (m PlanModel) renderReviewFooter(body *strings.Builder) {
+	if !m.interactive || (m.viewMode == "summary" && len(m.changes) == 0) {
+		return
+	}
+	body.WriteString("\n\n ")
+	footer := "↑/↓ navigate   enter inspect   / filter   w warnings   l logs"
+	if m.viewMode != "summary" {
+		footer = "esc back   " + footer
+	}
+	if m.applyMode && m.applyable {
+		footer += "   a apply"
+	} else if m.applyMode {
+		footer += "   apply unavailable"
+	}
+	footer += "   q close"
+	body.WriteString(m.theme.Muted.Render(footer))
 }
 
 func (m PlanModel) renderChange(change terraformjson.Change) string {
