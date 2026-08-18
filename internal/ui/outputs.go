@@ -23,7 +23,7 @@ func renderOutputs(body *strings.Builder, outputs map[string]terraformjson.Outpu
 	}
 	sort.Strings(names)
 	body.WriteString("\n\n ")
-	body.WriteString(theme.Title.Render(fmt.Sprintf("Outputs  %d", len(names))))
+	body.WriteString(theme.Title.Render(fmt.Sprintf("Outputs (%d)", len(names))))
 	for _, name := range names {
 		output := outputs[name]
 		value := "(sensitive)"

@@ -516,7 +516,7 @@ func TestNoChangeApplyRendersOutputsWithoutReviewFooter(t *testing.T) {
 		"token":    {Sensitive: true, Value: "must-not-leak"},
 	}}}})
 	view := model.View()
-	for _, expected := range []string{"Apply complete", "Outputs  2", "base_url", "https://example.test", "(sensitive)"} {
+	for _, expected := range []string{"Apply complete", "Outputs (2)", "base_url", "https://example.test", "(sensitive)"} {
 		if !strings.Contains(view, expected) {
 			t.Fatalf("no-change apply missing %q:\n%s", expected, view)
 		}

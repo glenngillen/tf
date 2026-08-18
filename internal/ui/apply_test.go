@@ -127,7 +127,7 @@ func TestApplyModelRendersOutputsAndRedactsSensitiveValues(t *testing.T) {
 	}})
 	model.done = true
 	view := model.View()
-	for _, expected := range []string{"Outputs  2", "endpoint", "https://example.test", "(sensitive)"} {
+	for _, expected := range []string{"Outputs (2)", "endpoint", "https://example.test", "(sensitive)"} {
 		if !strings.Contains(view, expected) {
 			t.Fatalf("apply output missing %q:\n%s", expected, view)
 		}
