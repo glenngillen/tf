@@ -9,5 +9,5 @@
   <text x="86" y="288" fill="#f6f2ff" font-family="system-ui,sans-serif" font-size="73" font-weight="700" letter-spacing="-3">Your favourite IaC system,</text>
   <text x="86" y="378" fill="url(#text)" font-family="system-ui,sans-serif" font-size="88" font-weight="700" letter-spacing="-4">simplified.</text>
   <text x="90" y="465" fill="#938da6" font-family="monospace" font-size="24">Compact plans · Live applies · Detail on demand</text>
-  <rect x="90" y="523" width="12" height="12" rx="6" fill="#68e6aa"/><text x="120" y="536" fill="#b69cff" font-family="monospace" font-size="19">Terraform + OpenTofu</text>
+  <rect x="90" y="523" width="12" height="12" rx="6" fill="#68e6aa"/><text x="120" y="536" fill="#b69cff" font-family="monospace" font-size="19">Plan / understand / apply</text>
 </svg>

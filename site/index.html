@@ -4,9 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#0b0911">
-  <meta name="description" content="tf is a polished, open-source interface for Terraform and OpenTofu. Compact plans, expandable diffs, and live resource-level apply progress.">
+  <meta name="description" content="Turn infrastructure scrollback into compact plans, expandable diffs, and live resource-level apply progress.">
   <meta property="og:title" content="tf — your favourite IaC system, simplified">
-  <meta property="og:description" content="See the change. Understand the risk. Apply with confidence.">
+  <meta property="og:description" content="The plan, without the wall of text.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://glenngillen.github.io/tf/">
   <meta property="og:image" content="https://glenngillen.github.io/tf/social-card.svg">
@@ -24,7 +24,7 @@
   <header class="site-header">
     <a class="wordmark" href="./" aria-label="tf home">
       <span class="mark" aria-hidden="true">tf</span>
-      <span class="wordmark-text">terraform, refined</span>
+      <span class="wordmark-text">infrastructure, refined</span>
     </a>
     <nav aria-label="Primary navigation">
       <a href="#experience">Experience</a>
@@ -36,13 +36,13 @@
   <main id="main">
     <section class="hero">
       <div class="hero-kicker">
-        <p class="eyebrow"><span class="pulse-dot"></span> Open source · Terraform + OpenTofu</p>
+        <p class="eyebrow"><span class="pulse-dot"></span> Works with Terraform &amp; OpenTofu</p>
         <h1>Your favourite IaC system, <span>simplified.</span></h1>
       </div>
       <div class="hero-copy">
-        <p class="lede">See the change. Understand the risk. Apply with confidence. <strong>tf</strong> turns Terraform’s wall of text into a focused, interactive review.</p>
+        <p class="lede">Stop hunting through hundreds of refresh lines. <strong>tf</strong> keeps risky changes and the next decision in view.</p>
         <div class="hero-actions">
-          <a class="button button-primary" href="https://github.com/glenngillen/tf">Get tf on GitHub <span aria-hidden="true">↗</span></a>
+          <a class="button button-primary" href="https://github.com/glenngillen/tf">Get tf <span aria-hidden="true">↗</span></a>
           <a class="button button-ghost" href="#experience">See it in action <span aria-hidden="true">↓</span></a>
         </div>
         <div class="command" data-copy="git clone https://github.com/glenngillen/tf.git">
@@ -50,7 +50,7 @@
           <code>git clone https://github.com/glenngillen/tf.git</code>
           <button type="button" aria-label="Copy clone command"><span class="copy-label">copy</span></button>
         </div>
-        <p class="microcopy">A transparent Go wrapper. Your commands, state, providers, and workflow stay yours.</p>
+        <p class="microcopy">A transparent Go wrapper. Same commands, state, providers, and workflow.</p>
       </div>
 
       <div class="hero-stage" aria-label="Example tf plan review">
@@ -60,7 +60,7 @@
           <div class="terminal-bar">
             <div class="traffic" aria-hidden="true"><i></i><i></i><i></i></div>
             <span>~/infra · tf apply</span>
-            <span class="terminal-mode">nerd</span>
+            <span class="terminal-mode">enhanced</span>
           </div>
           <div class="terminal-body" aria-hidden="true">
             <div class="term-title"><b>tf</b><span class="success">Plan complete</span><span class="muted">8.4s</span></div>
@@ -88,16 +88,16 @@
 
     <section class="experience" id="experience">
       <div class="section-intro">
-        <p class="eyebrow">The interface infrastructure deserves</p>
-        <h2>From noise to <span>decisions.</span></h2>
-        <p>Terraform is powerful. Its default output treats every line as equally important. tf creates hierarchy: risk at the top, detail on demand, progress in place.</p>
+        <p class="eyebrow">Plan output with a point of view</p>
+        <h2>The plan, without the <span>wall of text.</span></h2>
+        <p>A routine refresh shouldn't look as important as a destructive replacement. tf puts dangerous changes first. The detail is still there when you want it.</p>
       </div>
 
       <div class="feature-grid">
         <article class="feature-card feature-wide">
           <div class="card-number">01 / PLAN</div>
           <h3>Read the change, not the renderer.</h3>
-          <p>Resources are sorted by operational risk. Drift, moves, imports, actions, outputs, and deferred work remain distinct instead of becoming generic CRUD.</p>
+          <p>Replacements and destroys rise above routine updates. Drift, moves, imports, actions, outputs, and deferred work keep their meaning.</p>
           <div class="mini-plan" aria-hidden="true">
             <div><b class="replace">↻</b><span>REPLACE</span><code>aws_db_instance.primary</code></div>
             <div><b class="destroy">−</b><span>DESTROY</span><code>aws_security_group.legacy</code></div>
@@ -109,7 +109,7 @@
         <article class="feature-card feature-live">
           <div class="card-number">02 / APPLY</div>
           <h3>Progress that stays put.</h3>
-          <p>Every resource gets a stable row. Spinners become checks or crosses, elapsed time persists, and failures open into useful diagnostics.</p>
+          <p>Every resource keeps one stable row. Its spinner becomes a check or cross, elapsed time stays visible, and failures open into useful diagnostics.</p>
           <div class="apply-list" aria-hidden="true">
             <div><b class="success">✓</b><code>module.network.aws_vpc.main</code><time>3s</time></div>
             <div><b class="spinner-glyph">◌</b><code>aws_db_instance.primary</code><time>18s</time></div>
@@ -121,14 +121,14 @@
         <article class="feature-card">
           <div class="card-number">03 / INSPECT</div>
           <h3>Detail is a choice.</h3>
-          <p>Press Enter for sensitive-aware, nested attribute diffs. Long values stay inside the viewport and scroll horizontally.</p>
+          <p>Press Enter only when a change needs scrutiny. Nested diffs stay readable, long values stay in the viewport, and sensitive values stay hidden.</p>
           <div class="diff-chip"><span>image_uri</span><del>sha256:7df…</del><i>→</i><ins>sha256:4ac…</ins></div>
         </article>
 
         <article class="feature-card">
           <div class="card-number">04 / FILTER</div>
           <h3>Find the risky thing.</h3>
-          <p>Search by address or type, or toggle status checkboxes for replace, update, destroy, create, move, import, and forget.</p>
+          <p>Search by address or type. Toggle action checkboxes to isolate replacements, destroys, updates, moves, imports, or forgotten resources.</p>
           <div class="filter-chips" aria-hidden="true"><span class="active">[x] replace</span><span>[ ] update</span><span class="active">[x] destroy</span></div>
         </article>
       </div>
@@ -136,19 +136,19 @@
 
     <section class="details" id="details">
       <div class="details-copy">
-        <p class="eyebrow">Progressive enhancement, by design</p>
-        <h2>Beautiful where possible. <span>Reliable everywhere.</span></h2>
-        <p>tf detects terminal capabilities and degrades deliberately—from truecolor and Nerd Font glyphs through Unicode, ASCII, and plain output. Meaning never depends on color alone.</p>
+        <p class="eyebrow">Made for real terminals</p>
+        <h2>Good-looking when it can be. <span>Clear when it can't.</span></h2>
+        <p>tf checks what your terminal can render, then picks the best icon and color mode that works. You never need color alone to understand the result.</p>
         <ul>
           <li><span>✓</span> Transparent proxy for unknown commands and flags</li>
-          <li><span>✓</span> Terraform and OpenTofu engine selection</li>
+          <li><span>✓</span> Selectable execution engine</li>
           <li><span>✓</span> Sensitive values remain redacted</li>
           <li><span>✓</span> Automation and JSON workflows pass through</li>
         </ul>
       </div>
       <div class="modes-card">
         <div class="modes-top"><span>ICON MODE</span><b>progressive</b></div>
-        <div class="mode-row"><strong>Nerd Font</strong><code>󰔟 Running&nbsp; 󰄬 Success&nbsp; 󰅖 Failure</code><span class="mode-status">confirmed</span></div>
+        <div class="mode-row"><strong>Enhanced</strong><code>Private glyphs verified in your terminal</code><span class="mode-status">confirmed</span></div>
         <div class="mode-row"><strong>Unicode</strong><code>◌ Running&nbsp; ✓ Success&nbsp; ✗ Failure</code><span>fallback</span></div>
         <div class="mode-row"><strong>ASCII</strong><code>* Running&nbsp; ok Success&nbsp; x Failure</code><span>universal</span></div>
         <div class="doctor-line"><span>$</span><code>tf doctor</code><i>all systems ready</i></div>
@@ -157,8 +157,8 @@
 
     <section class="cta">
       <div class="cta-grid" aria-hidden="true"></div>
-      <p class="eyebrow">Infrastructure changes. Your standards shouldn’t.</p>
-      <h2>Make the next plan<br><span>feel obvious.</span></h2>
+      <p class="eyebrow">Same infrastructure. Less archaeology.</p>
+      <h2>Try tf on your<br><span>next plan.</span></h2>
       <div class="hero-actions">
         <a class="button button-primary" href="https://github.com/glenngillen/tf">Explore the source <span aria-hidden="true">↗</span></a>
         <a class="button button-ghost" href="https://github.com/glenngillen/tf/blob/main/README.md">Read the docs</a>
@@ -170,7 +170,7 @@
     <a class="wordmark" href="./"><span class="mark">tf</span></a>
     <p>your favourite IaC system, simplified.</p>
     <div><a href="https://github.com/glenngillen/tf">GitHub</a><a href="https://github.com/glenngillen/tf/blob/main/LICENSE">GPL-3.0</a></div>
-    <small>Independent. Not affiliated with or endorsed by HashiCorp or IBM.</small>
+    <small>Independent, open source, and built for operators.</small>
   </footer>
 </body>
 </html>
