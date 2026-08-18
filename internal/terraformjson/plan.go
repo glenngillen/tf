@@ -9,21 +9,70 @@ import (
 )
 
 type Plan struct {
-	FormatVersion    string                    `json:"format_version"`
-	TerraformVersion string                    `json:"terraform_version"`
-	Applyable        bool                      `json:"applyable"`
-	Complete         *bool                     `json:"complete,omitempty"`
-	Errored          bool                      `json:"errored"`
-	PlannedValues    PlannedValues             `json:"planned_values"`
-	ResourceChanges  []ResourceChange          `json:"resource_changes"`
-	ResourceDrift    []ResourceChange          `json:"resource_drift,omitempty"`
-	OutputChanges    map[string]DetailedChange `json:"output_changes,omitempty"`
-	DeferredChanges  []DeferredResourceChange  `json:"deferred_changes,omitempty"`
+	FormatVersion     string                    `json:"format_version"`
+	TerraformVersion  string                    `json:"terraform_version"`
+	Applyable         bool                      `json:"applyable"`
+	Complete          *bool                     `json:"complete,omitempty"`
+	Errored           bool                      `json:"errored"`
+	PlannedValues     PlannedValues             `json:"planned_values"`
+	ResourceChanges   []ResourceChange          `json:"resource_changes"`
+	ResourceDrift     []ResourceChange          `json:"resource_drift,omitempty"`
+	OutputChanges     map[string]DetailedChange `json:"output_changes,omitempty"`
+	DeferredChanges   []DeferredResourceChange  `json:"deferred_changes,omitempty"`
+	Checks            []CheckResult             `json:"checks,omitempty"`
+	ActionInvocations []ActionInvocation        `json:"action_invocations,omitempty"`
 }
 
 type DeferredResourceChange struct {
 	Reason         string          `json:"reason,omitempty"`
 	ResourceChange *ResourceChange `json:"resource_change,omitempty"`
+}
+
+type ActionInvocation struct {
+	Address                string                  `json:"address,omitempty"`
+	Type                   string                  `json:"type,omitempty"`
+	Name                   string                  `json:"name,omitempty"`
+	ProviderName           string                  `json:"provider_name,omitempty"`
+	ConfigValues           any                     `json:"config_values,omitempty"`
+	ConfigSensitive        any                     `json:"config_sensitive,omitempty"`
+	ConfigUnknown          any                     `json:"config_unknown,omitempty"`
+	LifecycleActionTrigger *LifecycleActionTrigger `json:"lifecycle_action_trigger,omitempty"`
+	InvokeActionTrigger    *InvokeActionTrigger    `json:"invoke_action_trigger,omitempty"`
+}
+
+type LifecycleActionTrigger struct {
+	TriggeringResourceAddress string `json:"triggering_resource_address,omitempty"`
+	ActionTriggerEvent        string `json:"action_trigger_event,omitempty"`
+	ActionTriggerBlockIndex   int    `json:"action_trigger_block_index"`
+	ActionsListIndex          int    `json:"actions_list_index"`
+}
+
+type InvokeActionTrigger struct{}
+
+type CheckResult struct {
+	Address   CheckAddress          `json:"address"`
+	Status    string                `json:"status"`
+	Instances []CheckResultInstance `json:"instances,omitempty"`
+}
+
+type CheckAddress struct {
+	Kind        string `json:"kind,omitempty"`
+	ToDisplay   string `json:"to_display,omitempty"`
+	Mode        string `json:"mode,omitempty"`
+	Type        string `json:"type,omitempty"`
+	Name        string `json:"name,omitempty"`
+	Module      string `json:"module,omitempty"`
+	InstanceKey any    `json:"instance_key,omitempty"`
+}
+
+type CheckResultInstance struct {
+	Address  CheckAddress   `json:"address"`
+	Status   string         `json:"status"`
+	Problems []CheckProblem `json:"problems,omitempty"`
+}
+
+type CheckProblem struct {
+	Message string `json:"message"`
 }
 
 type PlannedValues struct {

@@ -24,6 +24,10 @@ Drift is decoded from the saved plan separately from intended changes. Plan
 metadata also preserves moves, imports, forget operations, output changes,
 replacement paths, and completeness/deferred-work signals rather than reducing
 all operations to CRUD.
+Action invocations are treated as applyable plan operations but their provider
+configuration is not rendered. Check results use only the experimental
+contract's stable display fields and prefer instance-level statuses and problem
+messages, following Terraform's own guidance.
 
 Explicit `--ui=raw`, `--ui=plain`, an existing engine `-json` flag, and
 non-interactive output bypass the enhanced renderer. This ensures automation

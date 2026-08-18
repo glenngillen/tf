@@ -121,7 +121,9 @@ The review separates observed infrastructure drift from intended configuration
 changes. Moves, imports, state-forget operations, output-only changes, and the
 attributes forcing replacement receive distinct labels. Incomplete plans are
 called out explicitly with their deferred work so a partial plan cannot look
-like convergence.
+like convergence. Modern action invocations are listed without exposing their
+configuration values, while failed, errored, and unknown checks show their
+instance addresses and problem messages.
 
 ### Apply
 

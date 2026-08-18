@@ -116,3 +116,36 @@ func TestReadPlanIncludesOutputsAndDeferredChanges(t *testing.T) {
 		t.Fatalf("plan completion metadata was not decoded: %#v", plan)
 	}
 }
+
+func TestReadPlanIncludesActionsAndChecks(t *testing.T) {
+	input := `{
+	  "applyable":true,
+	  "action_invocations":[{
+	    "address":"action.aws_lambda_invoke.deploy",
+	    "type":"aws_lambda_invoke",
+	    "name":"deploy",
+	    "config_values":{"payload":"must-not-render"},
+	    "config_sensitive":{"payload":true},
+	    "lifecycle_action_trigger":{"triggering_resource_address":"aws_lambda_function.app","action_trigger_event":"after_update"}
+	  }],
+	  "checks":[{
+	    "address":{"kind":"resource","to_display":"aws_instance.web"},
+	    "status":"fail",
+	    "instances":[{
+	      "address":{"to_display":"aws_instance.web[0]"},
+	      "status":"fail",
+	      "problems":[{"message":"Server must have a public IPv6 address."}]
+	    }]
+	  }]
+	}`
+	plan, err := ReadPlan(strings.NewReader(input))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(plan.ActionInvocations) != 1 || plan.ActionInvocations[0].LifecycleActionTrigger == nil {
+		t.Fatalf("action invocation was not decoded: %#v", plan.ActionInvocations)
+	}
+	if len(plan.Checks) != 1 || len(plan.Checks[0].Instances) != 1 || plan.Checks[0].Instances[0].Problems[0].Message == "" {
+		t.Fatalf("check results were not decoded: %#v", plan.Checks)
+	}
+}

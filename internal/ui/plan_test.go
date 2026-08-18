@@ -413,10 +413,63 @@ func TestIncompletePlanExplainsDeferredWork(t *testing.T) {
 		}},
 	}})
 	view := model.View()
-	for _, expected := range []string{"Plan is incomplete", "1 change deferred", "Another plan/apply round"} {
+	for _, expected := range []string{"Plan is incomplete", "1 change deferred", "Another plan/apply round", "terraform_data.later", "instance count unknown"} {
 		if !strings.Contains(view, expected) {
 			t.Fatalf("incomplete plan missing %q:\n%s", expected, view)
 		}
+	}
+}
+
+func TestActionOnlyPlanIsVisibleApplyableAndSensitiveSafe(t *testing.T) {
+	model := NewPlanModel("ascii")
+	model.ConfigureReview(true, true)
+	model.ready(PlanReadyMsg{Plan: terraformjson.Plan{
+		Applyable: true,
+		ActionInvocations: []terraformjson.ActionInvocation{{
+			Address:         "action.aws_lambda_invoke.deploy",
+			ConfigValues:    map[string]any{"payload": "must-not-render"},
+			ConfigSensitive: map[string]any{"payload": true},
+			LifecycleActionTrigger: &terraformjson.LifecycleActionTrigger{
+				TriggeringResourceAddress: "aws_lambda_function.app",
+				ActionTriggerEvent:        "after_update",
+			},
+		}},
+	}})
+	view := model.View()
+	for _, expected := range []string{"Actions (1)", "INVOKE", "action.aws_lambda_invoke.deploy", "triggered by aws_lambda_function.app on after update", "ctrl+a apply"} {
+		if !strings.Contains(view, expected) {
+			t.Fatalf("action-only plan missing %q:\n%s", expected, view)
+		}
+	}
+	if strings.Contains(view, "must-not-render") {
+		t.Fatalf("sensitive action configuration leaked:\n%s", view)
+	}
+	approved, cmd := model.handleKey(tea.KeyMsg{Type: tea.KeyCtrlA})
+	if approved.(PlanModel).Decision() != "apply" || cmd == nil {
+		t.Fatal("action-only plan could not be approved")
+	}
+}
+
+func TestPlanRendersCheckFailuresAndProblems(t *testing.T) {
+	model := NewPlanModel("ascii")
+	model.ConfigureReview(true, false)
+	model.ready(PlanReadyMsg{Plan: terraformjson.Plan{Checks: []terraformjson.CheckResult{{
+		Address: terraformjson.CheckAddress{Kind: "resource", ToDisplay: "aws_instance.web"},
+		Status:  "fail",
+		Instances: []terraformjson.CheckResultInstance{{
+			Address:  terraformjson.CheckAddress{ToDisplay: "aws_instance.web[0]"},
+			Status:   "fail",
+			Problems: []terraformjson.CheckProblem{{Message: "Server must have a public IPv6 address."}},
+		}},
+	}}}})
+	view := model.View()
+	for _, expected := range []string{"No immediate resource changes", "Checks (1)", "1 failed", "FAIL", "aws_instance.web[0]", "Server must have a public IPv6 address."} {
+		if !strings.Contains(view, expected) {
+			t.Fatalf("check result missing %q:\n%s", expected, view)
+		}
+	}
+	if strings.Contains(view, "Infrastructure is up to date") {
+		t.Fatalf("failed check was presented as converged:\n%s", view)
 	}
 }
 

@@ -81,6 +81,8 @@ type PlanModel struct {
 	outputChanges      map[string]terraformjson.DetailedChange
 	planComplete       *bool
 	deferred           []terraformjson.DeferredResourceChange
+	actionInvocations  []terraformjson.ActionInvocation
+	checks             []terraformjson.CheckResult
 }
 
 func NewPlanModel(iconMode string, iconHint ...bool) PlanModel {
@@ -189,6 +191,8 @@ func (m *PlanModel) ready(msg PlanReadyMsg) {
 	m.outputChanges = msg.Plan.OutputChanges
 	m.planComplete = msg.Plan.Complete
 	m.deferred = msg.Plan.DeferredChanges
+	m.actionInvocations = msg.Plan.ActionInvocations
+	m.checks = msg.Plan.Checks
 	if msg.Err != nil {
 		return
 	}
@@ -478,9 +482,14 @@ func (m PlanModel) finalView() string {
 	}
 
 	changes := m.filteredChanges()
-	if len(changes) == 0 && len(m.outputChanges) == 0 && m.err == nil {
+	if len(changes) == 0 && len(m.outputChanges) == 0 && len(m.actionInvocations) == 0 && m.err == nil {
 		if m.filter.Value() != "" && len(m.changes)+len(m.drift) > 0 {
 			body.WriteString(m.theme.Muted.Render(fmt.Sprintf(" No resources match %q", m.filter.Value())))
+		} else if m.hasPlanCaveats() {
+			body.WriteString(" ")
+			body.WriteString(m.theme.Muted.Render("No immediate resource changes"))
+			body.WriteString("\n   ")
+			body.WriteString(m.theme.Muted.Render(fmt.Sprintf("%d resources checked", len(m.checked))))
 		} else {
 			body.WriteString(" ")
 			body.WriteString(m.theme.Success.Render(m.icons.Success + " Infrastructure is up to date"))
@@ -527,7 +536,9 @@ func (m PlanModel) finalView() string {
 			body.WriteString(m.theme.Muted.Render(fmt.Sprintf("\n\n     … %d more", len(changes)-end)))
 		}
 	}
+	m.renderActionInvocations(&body)
 	renderOutputChanges(&body, m.outputChanges, m.theme, m.icons, m.width)
+	m.renderChecks(&body)
 	if m.planComplete != nil && !*m.planComplete {
 		body.WriteString("\n\n ")
 		body.WriteString(m.theme.Replace.Render(m.icons.Warning + " Plan is incomplete"))
@@ -536,6 +547,7 @@ func (m PlanModel) finalView() string {
 		}
 		body.WriteString("\n   ")
 		body.WriteString(m.theme.Muted.Render("Another plan/apply round will be required to converge."))
+		m.renderDeferredChanges(&body)
 	}
 	if m.applyMode && !m.hasApplicableChanges() && len(m.drift) == 0 {
 		renderOutputs(&body, m.outputs, m.theme, m.width)
@@ -740,6 +752,121 @@ func (m PlanModel) renderLogs(body *strings.Builder) {
 	}
 }
 
+func (m PlanModel) renderActionInvocations(body *strings.Builder) {
+	if len(m.actionInvocations) == 0 {
+		return
+	}
+	actions := append([]terraformjson.ActionInvocation(nil), m.actionInvocations...)
+	sort.Slice(actions, func(i, j int) bool { return actions[i].Address < actions[j].Address })
+	body.WriteString("\n\n ")
+	body.WriteString(m.theme.Title.Render(fmt.Sprintf("Actions (%d)", len(actions))))
+	for _, action := range actions {
+		address := action.Address
+		if address == "" {
+			address = strings.Trim(strings.Join([]string{action.Type, action.Name}, "."), ".")
+		}
+		body.WriteString("\n     ")
+		body.WriteString(m.theme.Replace.Render(m.icons.Running + " INVOKE"))
+		body.WriteString("  " + address)
+		if trigger := action.LifecycleActionTrigger; trigger != nil {
+			body.WriteString("\n       ")
+			detail := "triggered by " + trigger.TriggeringResourceAddress
+			if trigger.ActionTriggerEvent != "" {
+				detail += " on " + strings.ReplaceAll(trigger.ActionTriggerEvent, "_", " ")
+			}
+			body.WriteString(m.theme.Muted.Render(detail))
+		}
+	}
+}
+
+type displayedCheck struct {
+	address  string
+	status   string
+	problems []terraformjson.CheckProblem
+}
+
+func (m PlanModel) renderChecks(body *strings.Builder) {
+	checks := flattenChecks(m.checks)
+	if len(checks) == 0 {
+		return
+	}
+	counts := make(map[string]int)
+	for _, check := range checks {
+		counts[check.status]++
+	}
+	body.WriteString("\n\n ")
+	if counts["fail"]+counts["error"]+counts["unknown"] == 0 {
+		body.WriteString(m.theme.Success.Render(fmt.Sprintf("%s Checks (%d) passed", m.icons.Success, len(checks))))
+		return
+	}
+	body.WriteString(m.theme.Replace.Render(fmt.Sprintf("%s Checks (%d)", m.icons.Warning, len(checks))))
+	body.WriteString(m.theme.Muted.Render(fmt.Sprintf("  ·  %d failed  ·  %d errors  ·  %d unknown", counts["fail"], counts["error"], counts["unknown"])))
+	for _, check := range checks {
+		if check.status == "pass" {
+			continue
+		}
+		icon, style := m.icons.Warning, m.theme.Replace
+		if check.status == "error" {
+			icon, style = m.icons.Failure, m.theme.Failure
+		} else if check.status == "unknown" {
+			icon, style = m.icons.Running, m.theme.Muted
+		}
+		body.WriteString("\n     ")
+		body.WriteString(style.Render(icon + " " + strings.ToUpper(check.status)))
+		body.WriteString("  " + check.address)
+		for _, problem := range check.problems {
+			if problem.Message != "" {
+				body.WriteString("\n       ")
+				body.WriteString(m.theme.Muted.Render(problem.Message))
+			}
+		}
+	}
+}
+
+func flattenChecks(results []terraformjson.CheckResult) []displayedCheck {
+	var checks []displayedCheck
+	for _, result := range results {
+		if len(result.Instances) == 0 {
+			checks = append(checks, displayedCheck{address: result.Address.ToDisplay, status: result.Status})
+			continue
+		}
+		for _, instance := range result.Instances {
+			address := instance.Address.ToDisplay
+			if address == "" {
+				address = result.Address.ToDisplay
+			}
+			checks = append(checks, displayedCheck{address: address, status: instance.Status, problems: instance.Problems})
+		}
+	}
+	sort.Slice(checks, func(i, j int) bool {
+		if checks[i].status != checks[j].status {
+			weight := map[string]int{"error": 0, "fail": 1, "unknown": 2, "pass": 3}
+			return weight[checks[i].status] < weight[checks[j].status]
+		}
+		return checks[i].address < checks[j].address
+	})
+	return checks
+}
+
+func (m PlanModel) renderDeferredChanges(body *strings.Builder) {
+	limit := min(6, len(m.deferred))
+	for _, deferred := range m.deferred[:limit] {
+		address := "Deferred resource"
+		if deferred.ResourceChange != nil && deferred.ResourceChange.Address != "" {
+			address = deferred.ResourceChange.Address
+		}
+		body.WriteString("\n     ")
+		body.WriteString(m.theme.Replace.Render(m.icons.Running + " " + address))
+		if deferred.Reason != "" {
+			body.WriteString("\n       ")
+			body.WriteString(m.theme.Muted.Render(strings.ReplaceAll(deferred.Reason, "_", " ")))
+		}
+	}
+	if len(m.deferred) > limit {
+		body.WriteString(m.theme.Muted.Render(fmt.Sprintf("\n       … and %d more", len(m.deferred)-limit)))
+	}
+}
+
 func (m PlanModel) renderReviewFooter(body *strings.Builder) {
 	if !m.interactive || (m.viewMode == "summary" && !m.hasReviewContent()) {
 		return
@@ -782,11 +909,23 @@ func wrapFooter(footer string, width int) string {
 }
 
 func (m PlanModel) hasApplicableChanges() bool {
-	return len(m.changes) > 0 || len(m.outputChanges) > 0
+	return len(m.changes) > 0 || len(m.outputChanges) > 0 || len(m.actionInvocations) > 0
 }
 
 func (m PlanModel) hasReviewContent() bool {
-	return len(m.changes)+len(m.drift)+len(m.outputChanges)+len(m.deferred) > 0 || (m.planComplete != nil && !*m.planComplete)
+	return len(m.changes)+len(m.drift)+len(m.outputChanges)+len(m.deferred)+len(m.actionInvocations)+len(m.checks) > 0 || (m.planComplete != nil && !*m.planComplete)
+}
+
+func (m PlanModel) hasPlanCaveats() bool {
+	if m.planComplete != nil && !*m.planComplete {
+		return true
+	}
+	for _, check := range flattenChecks(m.checks) {
+		if check.status != "pass" {
+			return true
+		}
+	}
+	return false
 }
 
 func (m PlanModel) renderChange(change terraformjson.Change) string {
