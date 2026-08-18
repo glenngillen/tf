@@ -133,9 +133,13 @@ tf apply
 tf apply release.tfplan
 ```
 
-During apply, active resources remain visible with spinners and elapsed time.
-Failures are pinned above pending work, while successful resources collapse
-into a completion count. `-auto-approve` preserves automation semantics by
+Apply begins on a clean screen so plan-review controls cannot be mistaken for
+apply controls. Every resource keeps a stable row: pending work is muted,
+active work has a spinner and elapsed time, successful work receives a check,
+and failures receive a cross. Resource rows never move after first appearing,
+and completed or failed rows retain their total elapsed time. After a failed apply, use
+`↑/↓` to select failed resources, `Enter` to inspect full diagnostics, `Esc` to
+return, and `q` to close. `-auto-approve` preserves automation semantics by
 continuing after the plan is ready without waiting for review.
 
 If a newly introduced apply flag has not yet been classified as planning-only

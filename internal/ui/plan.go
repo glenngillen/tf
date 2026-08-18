@@ -953,17 +953,22 @@ func (m PlanModel) renderDiagnostics(body *strings.Builder) {
 	}
 	body.WriteString(m.theme.Muted.Render(fmt.Sprintf(" · %d unique issues", len(groups))))
 	for _, group := range groups {
-		body.WriteString("\n\n   ")
+		body.WriteString("\n\n     ")
+		if group.diagnostic.Severity == "error" {
+			body.WriteString(m.theme.Failure.Render(m.icons.Failure + " "))
+		} else {
+			body.WriteString(m.theme.Replace.Render(m.icons.Warning + " "))
+		}
 		body.WriteString(group.diagnostic.Summary)
 		if group.count > 1 {
 			body.WriteString(m.theme.Muted.Render(fmt.Sprintf("  ×%d", group.count)))
 		}
 		if context := diagnosticContext(group); context != "" {
-			body.WriteString("\n   ")
+			body.WriteString("\n       ")
 			body.WriteString(m.theme.Update.Render(context))
 		}
 		if group.diagnostic.Detail != "" {
-			body.WriteString("\n   ")
+			body.WriteString("\n       ")
 			body.WriteString(m.theme.Muted.Render(firstLine(group.diagnostic.Detail)))
 		}
 	}

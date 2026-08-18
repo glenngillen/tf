@@ -32,7 +32,7 @@ func renderOutputs(body *strings.Builder, outputs map[string]terraformjson.Outpu
 		}
 		available := max(24, width-lipgloss.Width(name)-8)
 		value = truncateRight(value, available)
-		body.WriteString("\n   ")
+		body.WriteString("\n     ")
 		body.WriteString(theme.Update.Render(name))
 		body.WriteString(theme.Muted.Render(" = "))
 		if output.Sensitive {
@@ -61,7 +61,7 @@ func renderOutputChanges(body *strings.Builder, outputs map[string]terraformjson
 	for _, name := range names {
 		change := outputs[name]
 		lines := terraformjson.Diff(terraformjson.ResourceChange{Change: change})
-		body.WriteString("\n   ")
+		body.WriteString("\n     ")
 		body.WriteString(theme.Update.Render(icons.Update + " " + name))
 		if len(lines) == 1 {
 			line := lines[0]

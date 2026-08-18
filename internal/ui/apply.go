@@ -24,6 +24,7 @@ type applyResource struct {
 	address string
 	action  string
 	state   string
+	order   int
 	started time.Time
 	elapsed time.Duration
 }
@@ -33,13 +34,19 @@ type ApplyModel struct {
 	icons       Icons
 	spinner     spinner.Model
 	started     time.Time
+	duration    time.Duration
 	width       int
+	height      int
 	resources   map[string]applyResource
 	diagnostics map[string]*diagnosticGroup
 	done        bool
 	err         error
 	exitCode    int
 	outputs     map[string]terraformjson.OutputValue
+	interactive bool
+	cursor      int
+	detail      bool
+	nextOrder   int
 }
 
 func NewApplyModel(iconMode string, plan terraformjson.Plan) ApplyModel {
@@ -53,15 +60,18 @@ func NewApplyModel(iconMode string, plan terraformjson.Plan) ApplyModel {
 		theme: DefaultTheme(), icons: IconTheme(iconMode), spinner: s, started: time.Now(),
 		resources: make(map[string]applyResource), diagnostics: make(map[string]*diagnosticGroup),
 	}
-	for _, change := range plan.ResourceChanges {
+	for index, change := range plan.ResourceChanges {
 		action := change.Action()
 		if action == "no-op" || action == "unknown" {
 			continue
 		}
-		m.resources[change.Address] = applyResource{address: change.Address, action: action, state: "pending"}
+		m.resources[change.Address] = applyResource{address: change.Address, action: action, state: "pending", order: index}
+		m.nextOrder = index + 1
 	}
 	return m
 }
+
+func (m *ApplyModel) ConfigureInteractive(interactive bool) { m.interactive = interactive }
 
 func (m ApplyModel) Init() tea.Cmd { return m.spinner.Tick }
 
@@ -69,6 +79,7 @@ func (m ApplyModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
 		m.width = msg.Width
+		m.height = msg.Height
 	case spinner.TickMsg:
 		if m.done {
 			return m, nil
@@ -80,7 +91,33 @@ func (m ApplyModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.consume(terraformjson.Event(msg))
 	case ApplyFinishedMsg:
 		m.done, m.err, m.exitCode = true, msg.Err, msg.ExitCode
+		m.duration = time.Since(m.started)
+		if m.interactive && m.err != nil {
+			return m, nil
+		}
 		return m, tea.Quit
+	case tea.KeyMsg:
+		if !m.done || m.err == nil || !m.interactive {
+			return m, nil
+		}
+		switch msg.String() {
+		case "q", "ctrl+c":
+			return m, tea.Quit
+		case "up", "k":
+			if m.cursor > 0 {
+				m.cursor--
+			}
+		case "down", "j":
+			if m.cursor < len(m.failedResources())-1 {
+				m.cursor++
+			}
+		case "enter":
+			if len(m.failedResources()) > 0 {
+				m.detail = true
+			}
+		case "esc":
+			m.detail = false
+		}
 	}
 	return m, nil
 }
@@ -105,29 +142,40 @@ func (m *ApplyModel) consume(event terraformjson.Event) {
 		return
 	}
 	address := event.Hook.Resource.Address
-	resource := m.resources[address]
+	resource, known := m.resources[address]
+	if !known {
+		resource.order = m.nextOrder
+		m.nextOrder++
+	}
 	resource.address = address
 	if event.Hook.Action != "" {
 		resource.action = event.Hook.Action
 	}
 	switch event.Type {
 	case "apply_start", "ephemeral_op_start":
-		resource.state, resource.started = "running", time.Now()
+		resource.state = "running"
+		if resource.started.IsZero() {
+			resource.started = time.Now()
+		}
 	case "apply_progress", "ephemeral_op_progress":
 		resource.state = "running"
-		resource.elapsed = time.Duration(event.Hook.ElapsedSeconds) * time.Second
+		resource.elapsed = resourceElapsed(resource, event.Hook.ElapsedSeconds)
 	case "apply_complete", "ephemeral_op_complete":
 		resource.state = "complete"
-		resource.elapsed = time.Duration(event.Hook.ElapsedSeconds) * time.Second
+		resource.elapsed = resourceElapsed(resource, event.Hook.ElapsedSeconds)
 	case "apply_errored", "ephemeral_op_errored":
 		resource.state = "failed"
-		resource.elapsed = time.Duration(event.Hook.ElapsedSeconds) * time.Second
+		resource.elapsed = resourceElapsed(resource, event.Hook.ElapsedSeconds)
 	}
 	m.resources[address] = resource
 }
 
 func (m ApplyModel) View() string {
-	elapsed := time.Since(m.started).Round(100 * time.Millisecond)
+	elapsed := time.Since(m.started)
+	if m.done {
+		elapsed = m.duration
+	}
+	elapsed = elapsed.Round(100 * time.Millisecond)
 	counts := m.counts()
 	var body strings.Builder
 	body.WriteString(m.theme.Title.Render("tf"))
@@ -150,24 +198,46 @@ func (m ApplyModel) View() string {
 		body.WriteString(m.theme.Failure.Render(fmt.Sprintf("  ·  %d failed", counts["failed"])))
 	}
 
-	resources := m.visibleResources()
+	if m.detail {
+		m.renderFailureDetail(&body)
+		m.renderFailureFooter(&body)
+		return body.String() + "\n"
+	}
+
+	resources := m.orderedResources()
 	visible := 12
+	if m.height > 8 {
+		visible = max(4, m.height-10)
+	}
 	if len(resources) < visible {
 		visible = len(resources)
 	}
 	for _, resource := range resources[:visible] {
-		body.WriteString("\n\n   ")
+		body.WriteString("\n   ")
+		if m.isSelectedFailure(resource) {
+			body.WriteString(m.theme.Title.Render(m.icons.Inspect + " "))
+		} else {
+			body.WriteString("  ")
+		}
 		body.WriteString(m.renderResource(resource))
 	}
 	if len(resources) > visible {
-		body.WriteString(m.theme.Muted.Render(fmt.Sprintf("\n\n     … and %d more", len(resources)-visible)))
+		body.WriteString(m.theme.Muted.Render(fmt.Sprintf("\n     … and %d more", len(resources)-visible)))
 	}
 	if len(m.diagnostics) > 0 {
 		groups := make([]*diagnosticGroup, 0, len(m.diagnostics))
 		for _, group := range m.diagnostics {
 			groups = append(groups, group)
 		}
-		sort.Slice(groups, func(i, j int) bool { return groups[i].diagnostic.Severity > groups[j].diagnostic.Severity })
+		sort.Slice(groups, func(i, j int) bool {
+			if groups[i].diagnostic.Severity != groups[j].diagnostic.Severity {
+				return diagnosticSeverityWeight(groups[i].diagnostic.Severity) < diagnosticSeverityWeight(groups[j].diagnostic.Severity)
+			}
+			if groups[i].diagnostic.Summary != groups[j].diagnostic.Summary {
+				return groups[i].diagnostic.Summary < groups[j].diagnostic.Summary
+			}
+			return groups[i].diagnostic.Detail < groups[j].diagnostic.Detail
+		})
 		for _, group := range groups {
 			body.WriteString("\n\n   ")
 			style := m.theme.Replace
@@ -179,6 +249,9 @@ func (m ApplyModel) View() string {
 			if context := diagnosticContext(group); context != "" {
 				body.WriteString("\n   " + m.theme.Update.Render(context))
 			}
+			if group.diagnostic.Detail != "" {
+				body.WriteString("\n   " + m.theme.Muted.Render(wrapApplyText(group.diagnostic.Detail, m.width-6, "   ")))
+			}
 		}
 	}
 	if m.done && counts["failed"] == 0 {
@@ -188,6 +261,7 @@ func (m ApplyModel) View() string {
 	if m.done {
 		renderOutputs(&body, m.outputs, m.theme, m.width)
 	}
+	m.renderFailureFooter(&body)
 	body.WriteString("\n")
 	return body.String()
 }
@@ -205,38 +279,24 @@ func (m ApplyModel) orderedResources() []applyResource {
 	for _, resource := range m.resources {
 		resources = append(resources, resource)
 	}
-	weight := map[string]int{"failed": 0, "running": 1, "pending": 2, "complete": 3}
 	sort.Slice(resources, func(i, j int) bool {
-		if weight[resources[i].state] != weight[resources[j].state] {
-			return weight[resources[i].state] < weight[resources[j].state]
-		}
-		if resources[i].state == "running" {
-			return resources[i].started.Before(resources[j].started)
-		}
-		return resources[i].address < resources[j].address
+		return resources[i].order < resources[j].order
 	})
 	return resources
 }
 
-func (m ApplyModel) visibleResources() []applyResource {
-	ordered := m.orderedResources()
-	visible := make([]applyResource, 0, len(ordered))
-	for _, resource := range ordered {
-		if resource.state != "complete" {
-			visible = append(visible, resource)
-		}
-	}
-	return visible
-}
-
 func (m ApplyModel) renderResource(resource applyResource) string {
 	elapsed := resource.elapsed
-	if resource.state == "running" && elapsed == 0 {
+	if resource.state == "running" {
 		elapsed = time.Since(resource.started).Round(time.Second)
 	}
 	suffix := ""
-	if elapsed > 0 {
-		suffix = m.theme.Muted.Render("  " + elapsed.String())
+	if resource.state != "pending" {
+		duration := elapsed.String()
+		if elapsed < time.Second && resource.state != "running" {
+			duration = "<1s"
+		}
+		suffix = m.theme.Muted.Render("  " + duration)
 	}
 	switch resource.state {
 	case "running":
@@ -248,4 +308,108 @@ func (m ApplyModel) renderResource(resource applyResource) string {
 	default:
 		return m.theme.Muted.Render("· " + resource.address)
 	}
+}
+
+func resourceElapsed(resource applyResource, reportedSeconds int) time.Duration {
+	reported := time.Duration(reportedSeconds) * time.Second
+	if !resource.started.IsZero() {
+		return max(time.Since(resource.started).Round(time.Second), reported)
+	}
+	return reported
+}
+
+func (m ApplyModel) failedResources() []applyResource {
+	var failed []applyResource
+	for _, resource := range m.orderedResources() {
+		if resource.state == "failed" {
+			failed = append(failed, resource)
+		}
+	}
+	return failed
+}
+
+func (m ApplyModel) isSelectedFailure(resource applyResource) bool {
+	if !m.interactive || !m.done || m.err == nil || resource.state != "failed" {
+		return false
+	}
+	failed := m.failedResources()
+	return len(failed) > 0 && failed[min(m.cursor, len(failed)-1)].address == resource.address
+}
+
+func (m ApplyModel) renderFailureDetail(body *strings.Builder) {
+	failed := m.failedResources()
+	if len(failed) == 0 {
+		return
+	}
+	resource := failed[min(m.cursor, len(failed)-1)]
+	body.WriteString("\n\n ")
+	body.WriteString(m.theme.Failure.Render(m.icons.Failure + " " + resource.address))
+	groups := m.diagnosticGroupsFor(resource.address)
+	if len(groups) == 0 {
+		body.WriteString("\n   " + m.theme.Muted.Render("No resource-specific diagnostic was emitted. Review the engine error below."))
+	}
+	for _, group := range groups {
+		body.WriteString("\n\n   ")
+		body.WriteString(m.theme.Failure.Render(group.diagnostic.Summary))
+		if context := diagnosticContext(group); context != "" {
+			body.WriteString("\n   " + m.theme.Update.Render(context))
+		}
+		if group.diagnostic.Detail != "" {
+			body.WriteString("\n   " + wrapApplyText(group.diagnostic.Detail, m.width-6, "   "))
+		}
+	}
+}
+
+func (m ApplyModel) diagnosticGroupsFor(address string) []*diagnosticGroup {
+	var groups []*diagnosticGroup
+	for _, group := range m.diagnostics {
+		_, matches := group.addresses[address]
+		if matches || len(group.addresses) == 0 {
+			groups = append(groups, group)
+		}
+	}
+	sort.Slice(groups, func(i, j int) bool {
+		if groups[i].diagnostic.Summary != groups[j].diagnostic.Summary {
+			return groups[i].diagnostic.Summary < groups[j].diagnostic.Summary
+		}
+		return groups[i].diagnostic.Detail < groups[j].diagnostic.Detail
+	})
+	return groups
+}
+
+func (m ApplyModel) renderFailureFooter(body *strings.Builder) {
+	if !m.interactive || !m.done || m.err == nil {
+		return
+	}
+	body.WriteString("\n\n ")
+	footer := "↑/↓ failed resources   enter inspect   q close"
+	if m.detail {
+		footer = "esc back   " + footer
+	}
+	body.WriteString(m.theme.Muted.Render(wrapFooter(footer, m.width-2)))
+}
+
+func wrapApplyText(value string, width int, indent string) string {
+	if width <= 0 {
+		return value
+	}
+	var lines []string
+	for _, paragraph := range strings.Split(strings.TrimSpace(value), "\n") {
+		words := strings.Fields(paragraph)
+		if len(words) == 0 {
+			lines = append(lines, "")
+			continue
+		}
+		line := words[0]
+		for _, word := range words[1:] {
+			if lipgloss.Width(line+" "+word) <= width {
+				line += " " + word
+			} else {
+				lines = append(lines, line)
+				line = word
+			}
+		}
+		lines = append(lines, line)
+	}
+	return strings.Join(lines, "\n"+indent)
 }

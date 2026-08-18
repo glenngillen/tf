@@ -53,8 +53,11 @@ semantics.
 The review renderer derives attribute changes from `show -json`. Sensitive
 masks are applied before formatting, unknown values receive an explicit marker,
 and replacements remain a distinct action. Apply rendering consumes
-resource-addressed lifecycle events and maintains pending, running, failed, and
-complete state without emitting heartbeat lines into permanent scrollback.
+resource-addressed lifecycle events and maintains positionally stable pending,
+running, failed, and complete rows with persistent total timings, without emitting heartbeat lines into permanent
+scrollback. The phase transition clears the interactive plan review before
+apply begins. A failed interactive apply remains open for resource selection
+and full diagnostic inspection before returning the engine's exit status.
 
 ## Presentation
 

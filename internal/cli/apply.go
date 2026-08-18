@@ -95,7 +95,7 @@ func reviewExistingPlan(opts options, plan terraformjson.Plan, stdin io.Reader, 
 	return review.Decision(), nil
 }
 
-func enhancedApplySavedPlan(ctx context.Context, opts options, originalArgs []string, commandIndex int, planPath string, _ io.Reader, stdout, stderr io.Writer) error {
+func enhancedApplySavedPlan(ctx context.Context, opts options, originalArgs []string, commandIndex int, planPath string, stdin io.Reader, stdout, stderr io.Writer) error {
 	path, err := exec.LookPath(opts.engine)
 	if err != nil {
 		return fmt.Errorf("find engine %q: %w", opts.engine, err)
@@ -121,7 +121,14 @@ func enhancedApplySavedPlan(ctx context.Context, opts options, originalArgs []st
 	}
 
 	model := tfui.NewApplyModel(opts.icons, plan)
-	program := tea.NewProgram(model, tea.WithOutput(stdout), tea.WithInput(nil))
+	interactive := interactiveIO(stdin, stdout)
+	model.ConfigureInteractive(interactive)
+	programOptions := []tea.ProgramOption{tea.WithOutput(stdout), tea.WithInput(nil)}
+	if interactive {
+		_, _ = io.WriteString(stdout, "\x1b[2J\x1b[H")
+		programOptions = []tea.ProgramOption{tea.WithOutput(stdout), tea.WithInput(stdin)}
+	}
+	program := tea.NewProgram(model, programOptions...)
 	result := make(chan error, 1)
 	go func() {
 		decodeErr := terraformjson.Decode(stream, func(event terraformjson.Event) error {
