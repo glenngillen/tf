@@ -13,6 +13,18 @@ Terraform and OpenTofu JSON messages are decoded into engine-neutral events.
 The raw message is retained so unfamiliar events can always degrade to their
 human-readable `@message` rather than disappearing.
 
+## Plan presentation
+
+Interactive plans use the engine's JSON event stream. Refresh and data-source
+events are transient state: only active operations taking long enough to be
+perceptible are rendered, while successful completions collapse into counters.
+Planned changes are retained and sorted by operational risk (replace, destroy,
+update, create). Diagnostics are grouped by severity, summary, and detail.
+
+Explicit `--ui=raw`, `--ui=plain`, an existing engine `-json` flag, and
+non-interactive output bypass the enhanced renderer. This ensures automation
+and unsupported workflows retain native engine semantics.
+
 ## Interactive apply
 
 The intended safe workflow is:

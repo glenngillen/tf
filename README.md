@@ -3,10 +3,15 @@
 > **tf — your favourite IaC system, simplified.**
 
 `tf` is an independent, open-source interface for Terraform and OpenTofu. It
-preserves the underlying CLI while adding focused plan reviews, expandable
-resource diffs, and polished inline apply progress.
+preserves the underlying CLI while adding focused, compact plan reviews.
+Expandable resource diffs and polished inline apply progress are next on the
+roadmap.
 
-The project is in its initial implementation phase.
+Enhanced planning is available now. In an interactive terminal, `tf plan`
+consumes the engine's machine-readable event stream and renders refresh work
+in place. Successful refresh lines collapse into a summary; changes,
+diagnostics, and failures remain in the final output. Non-interactive output
+and `--ui=raw` preserve the underlying CLI behavior.
 
 ## Design principles
 
@@ -49,6 +54,7 @@ Select an execution engine with a leading `tf` option or environment variable:
 tf --engine=tofu plan
 TF_ENGINE=tofu tf plan
 TF_ICONS=nerd tf plan
+tf --ui=raw plan
 ```
 
 Terraform is a trademark of HashiCorp, Inc. and/or IBM. This project is

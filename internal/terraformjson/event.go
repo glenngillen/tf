@@ -9,14 +9,46 @@ import (
 )
 
 type Event struct {
-	Level     string          `json:"@level"`
-	Message   string          `json:"@message"`
-	Module    string          `json:"@module"`
-	Type      string          `json:"type"`
-	UIVersion string          `json:"ui"`
-	Change    *Change         `json:"change,omitempty"`
-	Hook      *Hook           `json:"hook,omitempty"`
-	Raw       json.RawMessage `json:"-"`
+	Level      string          `json:"@level"`
+	Message    string          `json:"@message"`
+	Module     string          `json:"@module"`
+	Type       string          `json:"type"`
+	UIVersion  string          `json:"ui"`
+	Change     *Change         `json:"change,omitempty"`
+	Hook       *Hook           `json:"hook,omitempty"`
+	Diagnostic *Diagnostic     `json:"diagnostic,omitempty"`
+	Changes    *ChangeSummary  `json:"changes,omitempty"`
+	Raw        json.RawMessage `json:"-"`
+}
+
+type Diagnostic struct {
+	Severity                     string             `json:"severity"`
+	Summary                      string             `json:"summary"`
+	Detail                       string             `json:"detail"`
+	Address                      string             `json:"address"`
+	Range                        *SourceRange       `json:"range,omitempty"`
+	Snippet                      *DiagnosticSnippet `json:"snippet,omitempty"`
+	DeprecationOriginDescription string             `json:"deprecation_origin_description,omitempty"`
+}
+
+type DiagnosticSnippet struct {
+	Context *string `json:"context,omitempty"`
+}
+
+type SourceRange struct {
+	Filename string         `json:"filename"`
+	Start    SourcePosition `json:"start"`
+}
+
+type SourcePosition struct {
+	Line int `json:"line"`
+}
+
+type ChangeSummary struct {
+	Add       int    `json:"add"`
+	Change    int    `json:"change"`
+	Remove    int    `json:"remove"`
+	Operation string `json:"operation"`
 }
 
 type Resource struct {
