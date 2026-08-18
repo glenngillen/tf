@@ -1,0 +1,30 @@
+# Architecture
+
+`tf` is a separate process that delegates infrastructure operations to a user
+selected Terraform-compatible engine. It does not embed Terraform or OpenTofu.
+
+## Compatibility boundary
+
+Commands are transparent by default. Enhanced handlers may intercept a command
+only when they can preserve its arguments and safety semantics. Unknown
+commands, flags, event types, and event fields must remain forward compatible.
+
+Terraform and OpenTofu JSON messages are decoded into engine-neutral events.
+The raw message is retained so unfamiliar events can always degrade to their
+human-readable `@message` rather than disappearing.
+
+## Interactive apply
+
+The intended safe workflow is:
+
+1. Create a saved plan with machine-readable progress enabled.
+2. Inspect the saved plan using `show -json`.
+3. Present a compact resource list and expandable redacted diffs.
+4. Collect approval in `tf`.
+5. Apply the exact saved plan with machine-readable progress enabled.
+
+## Presentation
+
+Presentation uses semantic design tokens and icon names. Icon themes provide
+Nerd Font, Unicode, and ASCII mappings without changing application state.
+Color is supplementary; every state also has a textual or symbolic indicator.

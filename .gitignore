@@ -1,0 +1,6 @@
+/tf
+/dist/
+*.tfplan
+.terraform/
+*.tfstate
+*.tfstate.*
