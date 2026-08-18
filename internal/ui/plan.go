@@ -258,7 +258,7 @@ func (m PlanModel) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		} else {
 			m.viewMode = "logs"
 		}
-	case "a":
+	case "ctrl+a":
 		if m.applyMode && m.applyable {
 			m.decision = "apply"
 			return m, tea.Quit
@@ -581,7 +581,7 @@ func (m PlanModel) renderReviewFooter(body *strings.Builder) {
 		footer = "esc back   " + footer
 	}
 	if m.applyMode && m.applyable {
-		footer += "   a apply"
+		footer += "   ctrl+a apply"
 	} else if m.applyMode {
 		footer += "   apply unavailable"
 	}

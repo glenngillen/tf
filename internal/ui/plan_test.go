@@ -157,6 +157,24 @@ func TestAutoApprovedPlanChoosesApply(t *testing.T) {
 	}
 }
 
+func TestApplyRequiresControlA(t *testing.T) {
+	model := NewPlanModel("ascii")
+	model.ConfigureReview(true, true)
+	model.ready(PlanReadyMsg{Plan: terraformjson.Plan{
+		Applyable:       true,
+		ResourceChanges: []terraformjson.ResourceChange{{Address: "terraform_data.example", Change: terraformjson.DetailedChange{Actions: []string{"create"}}}},
+	}})
+
+	plain, _ := model.handleKey(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("a")})
+	if decision := plain.(PlanModel).Decision(); decision != "" {
+		t.Fatalf("plain a unexpectedly approved apply: %q", decision)
+	}
+	approved, cmd := model.handleKey(tea.KeyMsg{Type: tea.KeyCtrlA})
+	if decision := approved.(PlanModel).Decision(); decision != "apply" || cmd == nil {
+		t.Fatalf("ctrl+a did not approve apply: decision=%q cmd=%v", decision, cmd)
+	}
+}
+
 func TestRefreshResourcesUseCompactRows(t *testing.T) {
 	model := NewPlanModel("ascii")
 	model.active["terraform_data.first"] = activeResource{address: "terraform_data.first", started: time.Now().Add(-2 * time.Second)}

@@ -111,7 +111,7 @@ removed after review; an explicit `-out` file is retained.
 ### Apply
 
 `tf apply` plans first, presents the exact artifact for review, and applies
-that same file only after `a` is pressed:
+that same file only after `Ctrl+A` is pressed:
 
 ```sh
 tf apply
