@@ -49,16 +49,17 @@ type PlanModel struct {
 	done        bool
 	err         error
 	exitCode    int
+	iconHint    bool
 }
 
-func NewPlanModel(iconMode string) PlanModel {
+func NewPlanModel(iconMode string, iconHint ...bool) PlanModel {
 	if iconMode == "auto" {
 		iconMode = "unicode"
 	}
 	s := spinner.New()
 	s.Spinner = spinner.Dot
 	s.Style = lipgloss.NewStyle().Foreground(lipgloss.Color("#A78BFA"))
-	return PlanModel{
+	model := PlanModel{
 		theme:       DefaultTheme(),
 		icons:       IconTheme(iconMode),
 		spinner:     s,
@@ -69,6 +70,10 @@ func NewPlanModel(iconMode string) PlanModel {
 		diagnostics: make(map[string]*diagnosticGroup),
 		phase:       "refresh",
 	}
+	if len(iconHint) > 0 {
+		model.iconHint = iconHint[0]
+	}
+	return model
 }
 
 func (m PlanModel) Init() tea.Cmd { return m.spinner.Tick }
@@ -227,6 +232,10 @@ func (m PlanModel) finalView() string {
 	}
 
 	m.renderDiagnostics(&body)
+	if m.iconHint {
+		body.WriteString("\n\n ")
+		body.WriteString(m.theme.Muted.Render("Nerd Font mode is unverified · run `tf icons` to confirm or fall back"))
+	}
 	body.WriteString("\n")
 	return body.String()
 }

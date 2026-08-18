@@ -40,3 +40,10 @@ The intended safe workflow is:
 Presentation uses semantic design tokens and icon names. Icon themes provide
 Nerd Font, Unicode, and ASCII mappings without changing application state.
 Color is supplementary; every state also has a textual or symbolic indicator.
+
+Font availability cannot be inferred from terminal color or cursor-position
+capabilities: a missing-glyph box usually occupies the same cells as the
+private-use glyph. `tf icons` therefore performs user-assisted visual
+verification and stores the result in the platform user configuration
+directory. The file is written atomically with user-only permissions. Explicit
+CLI and environment selections take precedence over saved preferences.

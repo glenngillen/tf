@@ -57,6 +57,33 @@ TF_ICONS=nerd tf plan
 tf --ui=raw plan
 ```
 
+### Icons and terminal capabilities
+
+Terminals do not expose whether their active font contains private-use Nerd
+Font glyphs. `tf` therefore uses a visual confirmation instead of unreliable
+font guessing:
+
+```sh
+tf icons
+tf doctor
+```
+
+`tf icons` displays Nerd Font, Unicode, and ASCII palettes. In an interactive
+terminal it can save either confirmed Nerd Font support or the Unicode
+fallback. `tf doctor` reports the requested mode, its source, the resolved
+mode, verification status, engine path, and terminal capabilities.
+
+Icon precedence is:
+
+1. Leading `--icons=nerd|unicode|ascii|auto`
+2. `TF_ICONS`
+3. Saved visual confirmation
+4. Unicode as the safe `auto` default
+
+An explicit, unverified Nerd Font selection is honored, with a final hint to
+run `tf icons`. If `TF_ICONS` remains set, it intentionally overrides a saved
+fallback.
+
 Terraform is a trademark of HashiCorp, Inc. and/or IBM. This project is
 independent and is not affiliated with or endorsed by HashiCorp or IBM.
 

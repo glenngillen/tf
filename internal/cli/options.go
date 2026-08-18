@@ -6,26 +6,53 @@ import (
 	"fmt"
 	"os"
 	"strings"
+
+	"tf/internal/config"
 )
 
 type options struct {
-	engine string
-	ui     string
-	icons  string
+	engine        string
+	ui            string
+	icons         string
+	iconSource    string
+	iconsVerified bool
+	config        config.Config
 }
 
-func defaultOptions() options {
-	return options{
-		engine: envOr("TF_ENGINE", "terraform"),
-		ui:     envOr("TF_UI", "auto"),
-		icons:  envOr("TF_ICONS", "auto"),
+func defaultOptions() (options, error) {
+	cfg, err := config.Load()
+	if err != nil {
+		return options{}, err
 	}
+	iconMode := "auto"
+	iconSource := "default"
+	verified := false
+	if cfg.Icons.Mode != "" {
+		iconMode = cfg.Icons.Mode
+		iconSource = "config"
+		verified = cfg.Icons.Verified
+	}
+	if value := os.Getenv("TF_ICONS"); value != "" {
+		iconMode = value
+		iconSource = "TF_ICONS"
+	}
+	return options{
+		engine:        envOr("TF_ENGINE", "terraform"),
+		ui:            envOr("TF_UI", "auto"),
+		icons:         iconMode,
+		iconSource:    iconSource,
+		iconsVerified: verified && iconMode == cfg.Icons.Mode,
+		config:        cfg,
+	}, nil
 }
 
 // parseOptions consumes only tf's leading options. Everything after the first
 // non-option is passed to the engine byte-for-byte as separate arguments.
 func parseOptions(args []string) (options, []string, error) {
-	opts := defaultOptions()
+	opts, err := defaultOptions()
+	if err != nil {
+		return options{}, args, err
+	}
 	for len(args) > 0 {
 		arg := args[0]
 		if arg == "--" {
@@ -46,6 +73,8 @@ func parseOptions(args []string) (options, []string, error) {
 			opts.ui = value
 		case "icons":
 			opts.icons = value
+			opts.iconSource = "--icons"
+			opts.iconsVerified = opts.config.Icons.Verified && value == opts.config.Icons.Mode
 		default:
 			return opts, args, fmt.Errorf("unknown tf option %q (place engine options after the subcommand)", arg)
 		}

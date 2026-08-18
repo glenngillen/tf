@@ -101,6 +101,14 @@ func TestPlanModelAddsActionableDiagnosticContext(t *testing.T) {
 	}
 }
 
+func TestPlanModelHintsWhenNerdFontIsUnverified(t *testing.T) {
+	model := NewPlanModel("nerd", true)
+	model.done = true
+	if view := model.View(); !strings.Contains(view, "run `tf icons`") {
+		t.Fatalf("missing Nerd Font verification hint:\n%s", view)
+	}
+}
+
 type fakeError struct{}
 
 func (*fakeError) Error() string { return "failed" }

@@ -33,6 +33,14 @@ func Run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.
 	if err != nil {
 		return err
 	}
+	if len(engineArgs) == 1 {
+		switch engineArgs[0] {
+		case "icons":
+			return runIcons(opts, stdin, stdout)
+		case "doctor":
+			return runDoctor(opts, stdout)
+		}
+	}
 
 	if planIndex := commandIndex(engineArgs, "plan"); planIndex >= 0 && shouldEnhance(opts.ui, stdout) && !hasJSONFlag(engineArgs[planIndex+1:]) {
 		return enhancedPlan(ctx, opts, engineArgs, planIndex, stdin, stdout, stderr)
@@ -91,7 +99,7 @@ func enhancedPlan(ctx context.Context, opts options, args []string, planIndex in
 		return fmt.Errorf("start %s plan: %w", opts.engine, err)
 	}
 
-	model := tfui.NewPlanModel(opts.icons)
+	model := tfui.NewPlanModel(opts.icons, opts.icons == "nerd" && !opts.iconsVerified)
 	program := tea.NewProgram(model, tea.WithOutput(stdout), tea.WithInput(nil))
 	result := make(chan error, 1)
 	go func() {
