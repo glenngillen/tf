@@ -98,15 +98,30 @@ Review controls:
 ```text
 ↑/↓ or j/k   navigate resources or scroll an expanded diff
 enter        expand or collapse the selected resource
-/            filter by address, resource type, or action
+/            filter by address, resource type, or action/status
 w            show grouped warnings
 l            show the raw Terraform event log
 q            close the review
 ```
 
+Filters accept plain terms such as `lambda replace` and explicit action terms
+such as `status:destroy` or `action:update`. Multiple terms are combined, so
+`status:update lambda` shows only updated Lambda resources.
+
+For a keyboard-driven picker, press `/`, then `Tab` to focus the status
+checkboxes. Use `←/→` to choose an action and `Space` to toggle it; multiple
+actions can be selected. Press `Shift+Tab` to return to the name search and
+`Enter` to close the picker with the filter active.
+
 Attribute diffs recursively handle nested collections, sensitive masks, and
 values that remain unknown until apply. Automatically managed plan files are
 removed after review; an explicit `-out` file is retained.
+
+The review separates observed infrastructure drift from intended configuration
+changes. Moves, imports, state-forget operations, output-only changes, and the
+attributes forcing replacement receive distinct labels. Incomplete plans are
+called out explicitly with their deferred work so a partial plan cannot look
+like convergence.
 
 ### Apply
 

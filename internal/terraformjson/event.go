@@ -63,8 +63,11 @@ type Resource struct {
 }
 
 type Change struct {
-	Resource Resource `json:"resource"`
-	Action   string   `json:"action"`
+	Resource        Resource `json:"resource"`
+	Action          string   `json:"action"`
+	Drift           bool     `json:"-"`
+	PreviousAddress string   `json:"-"`
+	ImportID        string   `json:"-"`
 }
 
 type Hook struct {

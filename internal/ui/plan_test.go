@@ -8,6 +8,7 @@ import (
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/lipgloss"
 
 	"tf/internal/terraformjson"
 )
@@ -57,6 +58,94 @@ func TestPlanModelSortsChangesByRisk(t *testing.T) {
 	}
 }
 
+func TestPlanSummaryUsesDenseRowsAndActionLegend(t *testing.T) {
+	model := NewPlanModel("ascii")
+	model.ready(PlanReadyMsg{Plan: terraformjson.Plan{ResourceChanges: []terraformjson.ResourceChange{
+		{Address: "aws_instance.replaced", Change: terraformjson.DetailedChange{Actions: []string{"delete", "create"}}},
+		{Address: "aws_instance.updated", Change: terraformjson.DetailedChange{Actions: []string{"update"}}},
+	}}})
+	view := model.View()
+	for _, expected := range []string{"Key", "+/- REPLACE", "~ UPDATE"} {
+		if !strings.Contains(view, expected) {
+			t.Fatalf("summary legend missing %q:\n%s", expected, view)
+		}
+	}
+	first := strings.Index(view, "aws_instance.replaced")
+	second := strings.Index(view, "aws_instance.updated")
+	if first < 0 || second < 0 || strings.Count(view[first:second], "\n") != 1 {
+		t.Fatalf("resource rows are not contiguous:\n%s", view)
+	}
+	if strings.Contains(view[first:second], "REPLACE") {
+		t.Fatalf("resource row repeats its action label:\n%s", view)
+	}
+}
+
+func TestPlanFilterSupportsActionStatusAndName(t *testing.T) {
+	changes := []terraformjson.Change{
+		{Resource: terraformjson.Resource{Address: "aws_lambda_function.worker", Type: "aws_lambda_function"}, Action: "update"},
+		{Resource: terraformjson.Resource{Address: "aws_s3_bucket.logs", Type: "aws_s3_bucket"}, Action: "delete"},
+		{Resource: terraformjson.Resource{Address: "aws_lambda_function.api", Type: "aws_lambda_function"}, Action: "replace"},
+	}
+	tests := []struct {
+		query string
+		want  []string
+	}{
+		{query: "destroy", want: []string{"aws_s3_bucket.logs"}},
+		{query: "status:replace", want: []string{"aws_lambda_function.api"}},
+		{query: "action:update lambda", want: []string{"aws_lambda_function.worker"}},
+	}
+	for _, test := range tests {
+		var got []string
+		for _, change := range changes {
+			if matchesChangeFilter(change, test.query) {
+				got = append(got, change.Resource.Address)
+			}
+		}
+		if strings.Join(got, ",") != strings.Join(test.want, ",") {
+			t.Errorf("filter %q = %v, want %v", test.query, got, test.want)
+		}
+	}
+}
+
+func TestDeleteActionIsPresentedAsDestroy(t *testing.T) {
+	model := NewPlanModel("ascii")
+	change := terraformjson.Change{Resource: terraformjson.Resource{Address: "aws_s3_bucket.logs"}, Action: "delete"}
+	if got := model.renderChange(change); !strings.Contains(got, "DESTROY") || strings.Contains(got, "DELETE") {
+		t.Fatalf("delete action has inconsistent user-facing label: %q", got)
+	}
+}
+
+func TestFilterStatusCheckboxesAreKeyboardSelectable(t *testing.T) {
+	model := NewPlanModel("ascii")
+	model.width = 80
+	model.changes = []terraformjson.Change{
+		{Resource: terraformjson.Resource{Address: "aws_instance.created"}, Action: "create"},
+		{Resource: terraformjson.Resource{Address: "aws_instance.updated"}, Action: "update"},
+	}
+	model.done = true
+	model.interactive = true
+
+	opened, _ := model.handleKey(key("/"))
+	filtering := opened.(PlanModel)
+	focused, _ := filtering.handleKey(tea.KeyMsg{Type: tea.KeyTab})
+	status := focused.(PlanModel)
+	moved, _ := status.handleKey(tea.KeyMsg{Type: tea.KeyRight})
+	status = moved.(PlanModel)
+	toggled, _ := status.handleKey(key(" "))
+	status = toggled.(PlanModel)
+
+	changes := status.filteredChanges()
+	if len(changes) != 1 || changes[0].Action != "update" {
+		t.Fatalf("selected update checkbox returned %#v", changes)
+	}
+	view := status.View()
+	for _, expected := range []string{"[x] update", "[ ] destroy", "space toggle"} {
+		if !strings.Contains(view, expected) {
+			t.Fatalf("status picker missing %q:\n%s", expected, view)
+		}
+	}
+}
+
 func TestPlanModelGroupsDuplicateDiagnostics(t *testing.T) {
 	model := NewPlanModel("ascii")
 	diagnostic := terraformjson.Diagnostic{Severity: "warning", Summary: "Argument is deprecated", Detail: "Use key_schema instead."}
@@ -67,6 +156,30 @@ func TestPlanModelGroupsDuplicateDiagnostics(t *testing.T) {
 	view := model.View()
 	if !strings.Contains(view, "2 warnings · 1 unique issues") || !strings.Contains(view, "×2") {
 		t.Fatalf("diagnostics were not grouped:\n%s", view)
+	}
+}
+
+func TestDiagnosticOrderingIsStableAcrossRedraws(t *testing.T) {
+	model := NewPlanModel("ascii")
+	for _, detail := range []string{
+		"range_key is deprecated. Use key_schema instead.",
+		"hash_key is deprecated. Use key_schema instead.",
+	} {
+		model.consume(terraformjson.Event{Type: "diagnostic", Diagnostic: &terraformjson.Diagnostic{
+			Severity: "warning",
+			Summary:  "Argument is deprecated",
+			Detail:   detail,
+		}})
+	}
+	model.done = true
+	want := model.View()
+	if strings.Index(want, "hash_key") > strings.Index(want, "range_key") {
+		t.Fatalf("diagnostics are not sorted by detail:\n%s", want)
+	}
+	for redraw := 0; redraw < 20; redraw++ {
+		if got := model.View(); got != want {
+			t.Fatalf("diagnostic order changed on redraw %d:\n%s", redraw, got)
+		}
 	}
 }
 
@@ -131,6 +244,200 @@ func TestPlanReviewExpandsDetailedDiff(t *testing.T) {
 	for _, expected := range []string{"terraform_data.example", "input", "\"old\"", "\"new\""} {
 		if !strings.Contains(view, expected) {
 			t.Fatalf("expanded diff missing %q:\n%s", expected, view)
+		}
+	}
+}
+
+func TestExpandedDiffUsesContiguousAttributeRows(t *testing.T) {
+	model := NewPlanModel("ascii")
+	model.ConfigureReview(true, false)
+	model.ready(PlanReadyMsg{Plan: terraformjson.Plan{ResourceChanges: []terraformjson.ResourceChange{{
+		Address: "terraform_data.example",
+		Change: terraformjson.DetailedChange{
+			Actions: []string{"update"},
+			Before:  map[string]any{"first": "old", "second": "old"},
+			After:   map[string]any{"first": "new", "second": "new"},
+		},
+	}}}})
+	updated, _ := model.handleKey(key("enter"))
+	view := updated.(PlanModel).View()
+	first := strings.Index(view, "first")
+	second := strings.Index(view, "second")
+	if first < 0 || second < 0 || strings.Count(view[first:second], "\n") != 1 {
+		t.Fatalf("attribute rows are not contiguous:\n%s", view)
+	}
+}
+
+func TestExpandedDiffConstrainsAndScrollsLongValues(t *testing.T) {
+	model := NewPlanModel("ascii")
+	model.width = 64
+	model.ConfigureReview(true, false)
+	model.ready(PlanReadyMsg{Plan: terraformjson.Plan{ResourceChanges: []terraformjson.ResourceChange{{
+		Address: "terraform_data.example",
+		Change: terraformjson.DetailedChange{
+			Actions: []string{"update"},
+			Before:  map[string]any{"image_uri": "beginning-of-a-very-long-image-reference-before"},
+			After:   map[string]any{"image_uri": "beginning-of-a-very-long-image-reference-after"},
+		},
+	}}}})
+	expanded, _ := model.handleKey(key("enter"))
+	initial := expanded.(PlanModel)
+	view := initial.View()
+	for _, line := range strings.Split(view, "\n") {
+		if lipgloss.Width(line) > model.width {
+			t.Fatalf("detail line exceeds terminal width (%d > %d): %q", lipgloss.Width(line), model.width, line)
+		}
+	}
+	if !strings.Contains(view, "←/→ values") || !strings.Contains(view, "…") {
+		t.Fatalf("long value does not advertise horizontal scrolling:\n%s", view)
+	}
+	scrolledModel, _ := initial.handleKey(tea.KeyMsg{Type: tea.KeyRight})
+	scrolled := scrolledModel.(PlanModel)
+	if scrolled.detailHorizontal != 1 || scrolled.View() == view {
+		t.Fatal("right arrow did not scroll long values")
+	}
+}
+
+func TestPlanSeparatesDriftFromIntendedChanges(t *testing.T) {
+	model := NewPlanModel("ascii")
+	model.ConfigureReview(true, false)
+	model.ready(PlanReadyMsg{Plan: terraformjson.Plan{
+		Applyable: true,
+		ResourceDrift: []terraformjson.ResourceChange{{
+			Address: "aws_instance.drifted", Type: "aws_instance", Name: "drifted",
+			Change: terraformjson.DetailedChange{Actions: []string{"update"}, Before: map[string]any{"size": "small"}, After: map[string]any{"size": "large"}},
+		}},
+		ResourceChanges: []terraformjson.ResourceChange{{
+			Address: "aws_instance.planned", Type: "aws_instance", Name: "planned",
+			Change: terraformjson.DetailedChange{Actions: []string{"create"}, After: map[string]any{"size": "small"}},
+		}},
+	}})
+
+	view := model.View()
+	driftHeading := strings.Index(view, "Observed drift")
+	plannedHeading := strings.Index(view, "Planned changes")
+	if driftHeading < 0 || plannedHeading < 0 || driftHeading > plannedHeading {
+		t.Fatalf("drift and intended changes were not separated:\n%s", view)
+	}
+	if !strings.Contains(view, "1 resource changed outside configuration") {
+		t.Fatalf("drift summary missing:\n%s", view)
+	}
+
+	expanded, _ := model.handleKey(key("enter"))
+	detail := expanded.(PlanModel).View()
+	for _, expected := range []string{"aws_instance.drifted", "size", `"small"`, `"large"`} {
+		if !strings.Contains(detail, expected) {
+			t.Fatalf("drift detail missing %q:\n%s", expected, detail)
+		}
+	}
+}
+
+func TestDriftOnlyPlanCannotBeApplied(t *testing.T) {
+	model := NewPlanModel("ascii")
+	model.ConfigureReview(true, true)
+	model.ready(PlanReadyMsg{Plan: terraformjson.Plan{
+		Applyable: true,
+		ResourceDrift: []terraformjson.ResourceChange{{
+			Address: "aws_instance.drifted", Type: "aws_instance", Name: "drifted",
+			Change: terraformjson.DetailedChange{Actions: []string{"update"}},
+		}},
+	}})
+	updated, cmd := model.handleKey(tea.KeyMsg{Type: tea.KeyCtrlA})
+	if updated.(PlanModel).Decision() == "apply" || cmd != nil {
+		t.Fatal("drift-only plan was applyable")
+	}
+	if view := model.View(); !strings.Contains(view, "enter inspect") {
+		t.Fatalf("drift-only review is not interactive:\n%s", view)
+	}
+}
+
+func TestPlanRendersMoveImportAndForgetOperations(t *testing.T) {
+	model := NewPlanModel("ascii")
+	model.ConfigureReview(true, false)
+	model.ready(PlanReadyMsg{Plan: terraformjson.Plan{ResourceChanges: []terraformjson.ResourceChange{
+		{Address: "terraform_data.new", PreviousAddress: "terraform_data.old", Change: terraformjson.DetailedChange{Actions: []string{"no-op"}}},
+		{Address: "terraform_data.imported", Change: terraformjson.DetailedChange{Actions: []string{"no-op"}, Importing: &terraformjson.Importing{ID: "external-123"}}},
+		{Address: "terraform_data.forgotten", Change: terraformjson.DetailedChange{Actions: []string{"forget"}}},
+	}}})
+	view := model.View()
+	for _, expected := range []string{"MOVE", "terraform_data.new", "IMPORT", "terraform_data.imported", "FORGET", "terraform_data.forgotten", "1 move", "1 import", "1 forget"} {
+		if !strings.Contains(view, expected) {
+			t.Fatalf("operation summary missing %q:\n%s", expected, view)
+		}
+	}
+
+	selected, _ := model.handleKey(key("j"))
+	updated, _ := selected.(PlanModel).handleKey(key("enter"))
+	if detail := updated.(PlanModel).View(); !strings.Contains(detail, "moved from terraform_data.old") {
+		t.Fatalf("move detail missing previous address:\n%s", detail)
+	}
+}
+
+func TestOutputOnlyPlanIsVisibleAndApplyable(t *testing.T) {
+	model := NewPlanModel("ascii")
+	model.width = 100
+	model.ConfigureReview(true, true)
+	model.ready(PlanReadyMsg{Plan: terraformjson.Plan{
+		Applyable: true,
+		OutputChanges: map[string]terraformjson.DetailedChange{
+			"endpoint": {Actions: []string{"update"}, Before: "https://old.example", After: "https://new.example"},
+			"token":    {Actions: []string{"update"}, Before: "secret-before", After: "secret-after", BeforeSensitive: true, AfterSensitive: true},
+		},
+	}})
+	view := model.View()
+	for _, expected := range []string{"Output changes", "endpoint", "https://old.example", "https://new.example", "token", "(sensitive value)", "ctrl+a apply"} {
+		if !strings.Contains(view, expected) {
+			t.Fatalf("output-only plan missing %q:\n%s", expected, view)
+		}
+	}
+	for _, secret := range []string{"secret-before", "secret-after"} {
+		if strings.Contains(view, secret) {
+			t.Fatalf("sensitive output leaked %q:\n%s", secret, view)
+		}
+	}
+	approved, cmd := model.handleKey(tea.KeyMsg{Type: tea.KeyCtrlA})
+	if approved.(PlanModel).Decision() != "apply" || cmd == nil {
+		t.Fatal("output-only plan could not be approved")
+	}
+}
+
+func TestIncompletePlanExplainsDeferredWork(t *testing.T) {
+	complete := false
+	model := NewPlanModel("ascii")
+	model.ConfigureReview(true, false)
+	model.ready(PlanReadyMsg{Plan: terraformjson.Plan{
+		Complete: &complete,
+		DeferredChanges: []terraformjson.DeferredResourceChange{{
+			Reason:         "instance_count_unknown",
+			ResourceChange: &terraformjson.ResourceChange{Address: "terraform_data.later"},
+		}},
+	}})
+	view := model.View()
+	for _, expected := range []string{"Plan is incomplete", "1 change deferred", "Another plan/apply round"} {
+		if !strings.Contains(view, expected) {
+			t.Fatalf("incomplete plan missing %q:\n%s", expected, view)
+		}
+	}
+}
+
+func TestReplacementExplainsReasonAndForcingAttributes(t *testing.T) {
+	model := NewPlanModel("ascii")
+	model.ConfigureReview(true, false)
+	model.ready(PlanReadyMsg{Plan: terraformjson.Plan{ResourceChanges: []terraformjson.ResourceChange{{
+		Address:      "aws_instance.web",
+		ActionReason: "replace_because_cannot_update",
+		Change: terraformjson.DetailedChange{
+			Actions:      []string{"delete", "create"},
+			Before:       map[string]any{"network": map[string]any{"subnet": "old"}},
+			After:        map[string]any{"network": map[string]any{"subnet": "new"}},
+			ReplacePaths: []any{[]any{"network", "subnet"}},
+		},
+	}}}})
+	updated, _ := model.handleKey(key("enter"))
+	view := updated.(PlanModel).View()
+	for _, expected := range []string{"replacement required by changed attributes", "forces replacement: network.subnet"} {
+		if !strings.Contains(view, expected) {
+			t.Fatalf("replacement context missing %q:\n%s", expected, view)
 		}
 	}
 }

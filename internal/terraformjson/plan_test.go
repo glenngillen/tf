@@ -55,3 +55,64 @@ func TestReplacementAction(t *testing.T) {
 		t.Fatalf("action = %q", change.Action())
 	}
 }
+
+func TestReadPlanIncludesResourceDrift(t *testing.T) {
+	input := `{
+	  "format_version":"1.2",
+	  "resource_drift":[{
+	    "address":"aws_instance.web",
+	    "mode":"managed",
+	    "type":"aws_instance",
+	    "name":"web",
+	    "change":{"actions":["update"],"before":{"size":"small"},"after":{"size":"large"}}
+	  }]
+	}`
+	plan, err := ReadPlan(strings.NewReader(input))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(plan.ResourceDrift) != 1 || plan.ResourceDrift[0].Action() != "update" {
+		t.Fatalf("resource drift was not decoded: %#v", plan.ResourceDrift)
+	}
+}
+
+func TestPlanOperationsIncludeMoveImportAndForget(t *testing.T) {
+	input := `{
+	  "resource_changes":[
+	    {"address":"terraform_data.new","previous_address":"terraform_data.old","action_reason":"replace_by_request","change":{"actions":["no-op"]}},
+	    {"address":"terraform_data.imported","change":{"actions":["no-op"],"importing":{"id":"external-123"}}},
+	    {"address":"terraform_data.forgotten","change":{"actions":["forget"]}}
+	  ]
+	}`
+	plan, err := ReadPlan(strings.NewReader(input))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"move", "import", "forget"}
+	for index, operation := range want {
+		if got := plan.ResourceChanges[index].Operation(); got != operation {
+			t.Fatalf("operation %d = %q, want %q", index, got, operation)
+		}
+	}
+	if got := plan.ResourceChanges[0].ActionReason; got != "replace_by_request" {
+		t.Fatalf("top-level action reason = %q", got)
+	}
+	if got := plan.ResourceChanges[1].Change.Importing.ID; got != "external-123" {
+		t.Fatalf("import ID = %q", got)
+	}
+}
+
+func TestReadPlanIncludesOutputsAndDeferredChanges(t *testing.T) {
+	input := `{
+	  "complete":false,
+	  "output_changes":{"endpoint":{"actions":["update"],"before":"old","after":"new"}},
+	  "deferred_changes":[{"reason":"instance_count_unknown","resource_change":{"address":"terraform_data.later","change":{"actions":["create"]}}}]
+	}`
+	plan, err := ReadPlan(strings.NewReader(input))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if plan.Complete == nil || *plan.Complete || len(plan.OutputChanges) != 1 || len(plan.DeferredChanges) != 1 {
+		t.Fatalf("plan completion metadata was not decoded: %#v", plan)
+	}
+}

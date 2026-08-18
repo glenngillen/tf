@@ -20,6 +20,10 @@ events are transient state: only active operations taking long enough to be
 perceptible are rendered, while successful completions collapse into counters.
 Planned changes are retained and sorted by operational risk (replace, destroy,
 update, create). Diagnostics are grouped by severity, summary, and detail.
+Drift is decoded from the saved plan separately from intended changes. Plan
+metadata also preserves moves, imports, forget operations, output changes,
+replacement paths, and completeness/deferred-work signals rather than reducing
+all operations to CRUD.
 
 Explicit `--ui=raw`, `--ui=plain`, an existing engine `-json` flag, and
 non-interactive output bypass the enhanced renderer. This ensures automation
