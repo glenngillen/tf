@@ -200,9 +200,13 @@ same resolved check to `--out` and its work directory. It runs these scenarios i
 2. `artifacts`: manifest validation and digests, plus generation of the formulas.
 3. `tap-setup`: creates the local `tfrehearsal/local` tap.
 4. `platform-guards`: `brew info --json=v2` must show the arm64 and macOS ≥ 27 requirements.
-5. `clean-install`: install, then check the installed version, the
+5. `clean-install`: first requires that no `tf` is installed in the isolated
+   prefix; if one is found the scenario fails and every later scenario is left
+   unexecuted, so the existing installation is never uninstalled or replaced.
+   Otherwise install, then check the installed version, the
    `bin/tf → Cellar/tf/0.1.0` resolution, the binary/license/notice digests
-   against the manifest, the installed signature and `brew test`.
+   against the manifest, the installed signature and `brew test`. A failed
+   `artifacts` or `tap-setup` step also leaves later scenarios unexecuted.
 6. `engine-delegation`: fake engines check default `terraform`, `TF_ENGINE`,
    `--engine=`, native version pass-through, the missing-engine error and the
    pass-through of an ordinary exit code.

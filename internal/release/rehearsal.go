@@ -232,7 +232,9 @@ func Rehearse(ctx context.Context, r Runner, cfg RehearsalConfig) (RehearsalSumm
 		case err != nil:
 			res.Status = statusFailed
 			res.Checks = append(res.Checks, Check{Name: "scenario", Status: statusFailed, Detail: err.Error()})
-			if s.name == "artifacts" || s.name == "tap-setup" {
+			// Later scenarios uninstall and reinstall tf; they must not run
+			// when setup failed or an existing installation was found.
+			if s.name == "artifacts" || s.name == "tap-setup" || errors.Is(err, errPrecondition) {
 				blocked = s.name
 			}
 		default:
@@ -262,6 +264,10 @@ func Rehearse(ctx context.Context, r Runner, cfg RehearsalConfig) (RehearsalSumm
 }
 
 var errRefused = errors.New("refused")
+
+// errPrecondition marks a scenario precondition failure that makes every
+// later, mutating scenario unsafe to run.
+var errPrecondition = errors.New("precondition failed")
 
 func (h *rehearsal) check(name string, ok bool, detail string, args ...any) bool {
 	status := statusPassed
@@ -591,7 +597,7 @@ func (h *rehearsal) cleanInstall() error {
 	_, statErr := os.Lstat(filepath.Join(h.cellar, "tf"))
 	empty := installed.Err == nil && (installed.ExitCode == 0 || installed.ExitCode == 1) && trim(installed.Stdout) == "" && trim(installed.Stderr) == "" && os.IsNotExist(statErr)
 	if !h.check("initial-installation-empty", empty, "brew list exit %d, versions %q; Cellar/tf: %v", installed.ExitCode, trim(installed.Stdout), statErr) {
-		return errors.New("clean install requires no existing tf installation")
+		return fmt.Errorf("%w: clean install requires no existing tf installation", errPrecondition)
 	}
 	if err := h.useFormula("production-rehearsal"); err != nil {
 		return err

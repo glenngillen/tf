@@ -378,7 +378,8 @@ func TestRehearsalFormulaProvenance(t *testing.T) {
 
 func TestRehearsalCleanInstallRejectsExistingKeg(t *testing.T) {
 	f := newRehearsalFixture(t)
-	writeFile(t, filepath.Join(f.brew.cellar(), ReleaseVersion, "bin", "tf"), "existing")
+	existing := filepath.Join(f.brew.cellar(), ReleaseVersion, "bin", "tf")
+	writeFile(t, existing, "existing")
 	s, err := Rehearse(context.Background(), f.brew, f.cfg)
 	if err != nil {
 		t.Fatal(err)
@@ -386,17 +387,44 @@ func TestRehearsalCleanInstallRejectsExistingKeg(t *testing.T) {
 	if s.Passed() || scenario(s, "clean-install").Status != statusFailed {
 		t.Fatalf("accepted existing installation: %+v", s)
 	}
-	// The fake follows Homebrew's successful already-installed response. The
-	// runner must reject the precondition before invoking install in this scenario.
+	// The existing keg must survive untouched.
+	if b, err := os.ReadFile(existing); err != nil || string(b) != "existing" {
+		t.Fatalf("existing keg modified or removed: %q, %v", b, err)
+	}
+	// Precondition inspected; no mutating brew command ran afterwards.
+	inspected := false
 	for _, c := range f.brew.calls {
-		if len(c.Args) > 0 && c.Args[0] == "install" {
-			break
+		if c.Name != f.cfg.Brew || len(c.Args) == 0 {
+			continue
 		}
-		if len(c.Args) > 0 && c.Args[0] == "list" {
-			return
+		switch c.Args[0] {
+		case "list":
+			inspected = true
+		case "install", "upgrade", "uninstall", "reinstall":
+			t.Fatalf("mutating command ran after rejected precondition: %v", c.Args)
 		}
 	}
-	t.Fatal("initial installation was not inspected")
+	if !inspected {
+		t.Fatal("initial installation was not inspected")
+	}
+	if f.brew.installs != 0 {
+		t.Fatalf("install invoked %d times", f.brew.installs)
+	}
+	// Every later scenario stays explicitly unexecuted.
+	after := false
+	for _, sc := range s.Scenarios {
+		if after && sc.Status != statusUnrun {
+			t.Fatalf("scenario %s ran after rejected precondition: %+v", sc.Name, sc)
+		}
+		if sc.Name == "clean-install" {
+			after = true
+		}
+	}
+	for _, name := range []string{"engine-delegation", "upgrade", "checksum-failure", "download-failure"} {
+		if scenario(s, name).Status != statusUnrun {
+			t.Fatalf("%s not unexecuted: %+v", name, scenario(s, name))
+		}
+	}
 }
 
 func TestRehearsalEvidenceWriteFailures(t *testing.T) {
