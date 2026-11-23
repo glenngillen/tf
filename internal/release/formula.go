@@ -116,13 +116,13 @@ func VerifyFormula(text string, m Manifest, variant Variant) error {
 		}
 		return fields[k][0]
 	}
-	if v := one("version"); v != "" && v != m.Identity.Version {
+	if v := one("version"); v != m.Identity.Version {
 		add("formula version %s differs from manifest %s", v, m.Identity.Version)
 	}
-	if s := one("sha256"); s != "" && s != m.Archive.SHA256 {
+	if s := one("sha256"); s != m.Archive.SHA256 {
 		add("formula sha256 %s differs from manifest archive %s", s, m.Archive.SHA256)
 	}
-	if l := one("license"); l != "" && l != ProjectLicenseSPDX {
+	if l := one("license"); l != ProjectLicenseSPDX {
 		add("formula license %s, want %s", l, ProjectLicenseSPDX)
 	}
 	u := one("url")

@@ -125,3 +125,16 @@ func TestPropertiesFormula(t *testing.T) {
 		_ = checkRehearsalURL(s, m.Identity.Archive)
 	})
 }
+
+func TestVerifyFormulaRejectsEmptyIdentity(t *testing.T) {
+	m := fixtureManifest(t, KindProduction)
+	good, _ := RenderFormula(m, manifestDigest, VariantProduction, "")
+	for field, values := range FormulaFields(good) {
+		t.Run(field, func(t *testing.T) {
+			bad := strings.Replace(good, field+` "`+values[0]+`"`, field+` ""`, 1)
+			if VerifyFormula(bad, m, VariantProduction) == nil {
+				t.Fatal("accepted empty " + field)
+			}
+		})
+	}
+}

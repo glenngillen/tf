@@ -299,7 +299,8 @@ published route incomplete.
 
 ## 11. Known limitations (0.1.0)
 
-- Not notarized and not Developer ID signed. Homebrew installs work, but if
+- Not notarized and not Developer ID signed. Homebrew is the intended installation route; supported-host installation
+  remains unverified (see the readiness record). If
   the archive is downloaded directly in a browser, Gatekeeper may block `tf`
   (quarantine). Use Homebrew, or remove the quarantine attribute yourself after
   verifying the digest.

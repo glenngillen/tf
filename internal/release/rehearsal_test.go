@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"pgregory.net/rapid"
+	"tf/packaging/homebrew"
 )
 
 // fakeBrew simulates an isolated Homebrew installation and the installed tf
@@ -40,6 +41,15 @@ func (b *fakeBrew) Run(_ context.Context, c Command) Result {
 		return Result{Stdout: []byte("27A100\n")}
 	case c.Name == "uname":
 		return Result{Stdout: []byte(b.arch + "\n")}
+	case c.Name == "git":
+		switch c.Args[2] {
+		case "rev-parse":
+			return Result{Stdout: []byte(strings.Repeat("b", 40))}
+		case "status":
+			return Result{}
+		case "show":
+			return Result{Stdout: []byte(homebrew.FormulaTemplate)}
+		}
 	case c.Name == "codesign":
 		return Result{}
 	case strings.HasSuffix(c.Name, "/brew"):
@@ -118,7 +128,7 @@ func (b *fakeBrew) install(upgrade bool) Result {
 		return Result{ExitCode: 1, Stderr: []byte("Error: SHA256 mismatch\nExpected: x\n  Actual: y")}
 	}
 	if _, err := os.Stat(b.cellar()); err == nil && !upgrade {
-		return Result{ExitCode: 1, Stderr: []byte("already installed")}
+		return Result{Stdout: []byte("already installed and up-to-date")}
 	}
 	entries, data, err := ReadTarGz(bytes.NewReader(archive))
 	if err != nil {
@@ -351,4 +361,70 @@ func TestPropertiesSummarizeStatus(t *testing.T) {
 			t.Fatalf("passed=%v but status %s", allPassed, got)
 		}
 	})
+}
+
+func TestRehearsalFormulaProvenance(t *testing.T) {
+	f := newRehearsalFixture(t)
+	s, err := Rehearse(context.Background(), f.brew, f.cfg)
+	if err != nil || !s.Passed() {
+		t.Fatalf("%v: %+v", err, s)
+	}
+	if s.FormulaSourceRev != strings.Repeat("b", 40) || s.Artifacts[0].Revision != fixtureRevision {
+		t.Fatalf("formula and binary revisions conflated: %+v", s)
+	}
+}
+
+func TestRehearsalCleanInstallRejectsExistingKeg(t *testing.T) {
+	f := newRehearsalFixture(t)
+	writeFile(t, filepath.Join(f.brew.cellar(), ReleaseVersion, "bin", "tf"), "existing")
+	s, err := Rehearse(context.Background(), f.brew, f.cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s.Passed() || scenario(s, "clean-install").Status != statusFailed {
+		t.Fatalf("accepted existing installation: %+v", s)
+	}
+	// The fake follows Homebrew's successful already-installed response. The
+	// runner must reject the precondition before invoking install in this scenario.
+	for _, c := range f.brew.calls {
+		if len(c.Args) > 0 && c.Args[0] == "install" {
+			break
+		}
+		if len(c.Args) > 0 && c.Args[0] == "list" {
+			return
+		}
+	}
+	t.Fatal("initial installation was not inspected")
+}
+
+func TestRehearsalEvidenceWriteFailures(t *testing.T) {
+	for _, target := range []string{"stdout", "stderr", "commands.jsonl"} {
+		t.Run(target, func(t *testing.T) {
+			f := newRehearsalFixture(t)
+			ev := t.TempDir()
+			log, err := os.Create(filepath.Join(ev, "commands.jsonl"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer log.Close()
+			if target == "commands.jsonl" {
+				if err := log.Close(); err != nil {
+					t.Fatal(err)
+				}
+			} else {
+				if err := os.Mkdir(filepath.Join(ev, "001-preflight."+target), 0755); err != nil {
+					t.Fatal(err)
+				}
+			}
+			sc := ScenarioResult{Name: "preflight", Status: statusPassed}
+			h := &rehearsal{ctx: context.Background(), r: f.brew, cfg: f.cfg, evidence: ev, log: log, current: &sc}
+			res := h.run("sw_vers", []string{"-productVersion"}, nil)
+			if res.OK() || h.evidenceErr == nil || SummarizeStatus([]ScenarioResult{sc}) == summaryPassed {
+				t.Fatal("missing command evidence accepted")
+			}
+			if len(sc.Checks) != 1 || sc.Checks[0].Status != statusFailed {
+				t.Fatalf("missing failure check: %+v", sc)
+			}
+		})
+	}
 }

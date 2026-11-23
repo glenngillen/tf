@@ -14,6 +14,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"tf/packaging/homebrew"
 )
 
 // RehearsalSchema identifies rehearsal summaries.
@@ -144,21 +146,22 @@ func SummarizeStatus(scenarios []ScenarioResult) string {
 }
 
 type rehearsal struct {
-	ctx      context.Context
-	r        Runner
-	cfg      RehearsalConfig
-	evidence string
-	seq      int
-	log      *os.File
-	current  *ScenarioResult
-	summary  RehearsalSummary
-	prefix   string
-	tapDir   string
-	prod     Manifest
-	pred     Manifest
-	brewEnv  []string
-	formulas map[string]string // purpose -> formula text
-	url      map[string]string // kind -> file:// URL
+	ctx         context.Context
+	r           Runner
+	cfg         RehearsalConfig
+	evidence    string
+	seq         int
+	log         *os.File
+	evidenceErr error
+	current     *ScenarioResult
+	summary     RehearsalSummary
+	prefix      string
+	tapDir      string
+	prod        Manifest
+	pred        Manifest
+	brewEnv     []string
+	formulas    map[string]string // purpose -> formula text
+	url         map[string]string // kind -> file:// URL
 }
 
 // Rehearse runs the isolated install/upgrade rehearsal and writes evidence
@@ -185,7 +188,6 @@ func Rehearse(ctx context.Context, r Runner, cfg RehearsalConfig) (RehearsalSumm
 	if err != nil {
 		return RehearsalSummary{}, err
 	}
-	defer log.Close()
 	h.log = log
 	h.summary = RehearsalSummary{Schema: RehearsalSchema, Label: RehearsalLabel, Host: map[string]string{}, Homebrew: map[string]string{}, StartedAt: cfg.Now().UTC().Format(time.RFC3339)}
 	h.brewEnv = []string{
@@ -218,6 +220,10 @@ func Rehearse(ctx context.Context, r Runner, cfg RehearsalConfig) (RehearsalSumm
 		}
 		h.current = &res
 		err := s.fn()
+		if h.evidenceErr != nil {
+			err = errors.Join(err, h.evidenceErr)
+			blocked = s.name
+		}
 		switch {
 		case errors.Is(err, errRefused):
 			res.Status = statusRefused
@@ -238,9 +244,20 @@ func Rehearse(ctx context.Context, r Runner, cfg RehearsalConfig) (RehearsalSumm
 		}
 		h.summary.Scenarios = append(h.summary.Scenarios, res)
 	}
+	if err := h.log.Close(); err != nil {
+		h.evidenceErr = errors.Join(h.evidenceErr, fmt.Errorf("close command log: %w", err))
+		h.current.Checks = append(h.current.Checks, Check{Name: "command evidence", Status: statusFailed, Detail: err.Error()})
+		// current points to the last executed scenario's local result.
+		for i := range h.summary.Scenarios {
+			if h.summary.Scenarios[i].Name == h.current.Name {
+				h.summary.Scenarios[i].Status = statusFailed
+				h.summary.Scenarios[i].Checks = h.current.Checks
+			}
+		}
+	}
 	h.summary.Status = SummarizeStatus(h.summary.Scenarios)
 	h.summary.FinishedAt = cfg.Now().UTC().Format(time.RFC3339)
-	return h.summary, h.writeSummary()
+	return h.summary, errors.Join(h.evidenceErr, h.writeSummary())
 }
 
 var errRefused = errors.New("refused")
@@ -265,15 +282,21 @@ func (h *rehearsal) run(name string, args []string, env []string) Result {
 	started := h.cfg.Now().UTC()
 	res := h.r.Run(h.ctx, Command{Name: name, Args: args, Env: env})
 	base := fmt.Sprintf("%03d-%s", h.seq, h.current.Name)
-	_ = os.WriteFile(filepath.Join(h.evidence, base+".stdout"), res.Stdout, 0o644)
-	_ = os.WriteFile(filepath.Join(h.evidence, base+".stderr"), res.Stderr, 0o644)
+	stdoutErr := os.WriteFile(filepath.Join(h.evidence, base+".stdout"), res.Stdout, 0o644)
+	stderrErr := os.WriteFile(filepath.Join(h.evidence, base+".stderr"), res.Stderr, 0o644)
 	rec := CommandRecord{Seq: h.seq, Scenario: h.current.Name, Argv: append([]string{name}, args...), EnvOverlay: envOverlay(env, h.brewEnv), ExitCode: res.ExitCode,
 		StdoutFile: base + ".stdout", StderrFile: base + ".stderr", Started: started.Format(time.RFC3339), Finished: h.cfg.Now().UTC().Format(time.RFC3339)}
 	if res.Err != nil {
 		rec.StartError = res.Err.Error()
 	}
-	b, _ := json.Marshal(rec)
-	_, _ = h.log.Write(append(b, '\n'))
+	b, marshalErr := json.Marshal(rec)
+	_, logErr := h.log.Write(append(b, '\n'))
+	if err := errors.Join(stdoutErr, stderrErr, marshalErr, logErr); err != nil {
+		err = fmt.Errorf("record command %d evidence: %w", h.seq, err)
+		h.evidenceErr = errors.Join(h.evidenceErr, err)
+		h.check("command evidence", false, "%v", err)
+		res.Err = errors.Join(res.Err, err)
+	}
 	return res
 }
 
@@ -384,7 +407,18 @@ func (h *rehearsal) artifacts() error {
 		h.check("artifact-"+string(a.kind), true, "%s %s archive %s binary %s from %s", m.Identity.Kind, m.Identity.Version, m.Archive.SHA256, m.Binary.SHA256, m.Source.Revision)
 	}
 	h.summary.Artifacts = recs
-	h.summary.FormulaSourceRev = h.prod.Source.Revision
+	// Resolve the formula source independently of the binary's pinned build.
+	revision := h.run("git", []string{"-C", h.cfg.Repo, "rev-parse", "--verify", "HEAD^{commit}"}, nil)
+	if !revision.OK() || !hexCommit.MatchString(trim(revision.Stdout)) {
+		return errors.New("cannot identify formula source revision")
+	}
+	rev := trim(revision.Stdout)
+	clean := h.run("git", []string{"-C", h.cfg.Repo, "status", "--porcelain", "--", "internal/release/formula.go", "packaging/homebrew"}, nil)
+	template := h.run("git", []string{"-C", h.cfg.Repo, "show", rev + ":packaging/homebrew/tf.rb.tmpl"}, nil)
+	if !clean.OK() || len(clean.Stdout) != 0 || !template.OK() || string(template.Stdout) != homebrew.FormulaTemplate {
+		return errors.New("formula source must be committed and match the executing template")
+	}
+	h.summary.FormulaSourceRev = rev
 	if h.prod.Identity.Version == h.pred.Identity.Version || h.prod.Archive.SHA256 == h.pred.Archive.SHA256 {
 		return errors.New("predecessor must have a distinct version and archive")
 	}
@@ -531,6 +565,12 @@ func (h *rehearsal) compareFile(name, path, want string) {
 }
 
 func (h *rehearsal) cleanInstall() error {
+	installed := h.brew("list", "--versions", "tf")
+	_, statErr := os.Lstat(filepath.Join(h.prefix, "Cellar", "tf"))
+	empty := installed.Err == nil && (installed.ExitCode == 0 || installed.ExitCode == 1) && trim(installed.Stdout) == "" && trim(installed.Stderr) == "" && os.IsNotExist(statErr)
+	if !h.check("initial-installation-empty", empty, "brew list exit %d, versions %q; Cellar/tf: %v", installed.ExitCode, trim(installed.Stdout), statErr) {
+		return errors.New("clean install requires no existing tf installation")
+	}
 	if err := h.useFormula("production-rehearsal"); err != nil {
 		return err
 	}
