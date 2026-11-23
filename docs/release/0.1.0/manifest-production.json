@@ -1,0 +1,567 @@
+{
+  "schema": "tf-release-manifest/v1",
+  "identity": {
+    "kind": "production",
+    "version": "0.1.0",
+    "tag": "v0.1.0",
+    "archive": "tf_0.1.0_darwin_arm64.tar.gz",
+    "top_level_dir": "tf_0.1.0_darwin_arm64",
+    "release_url": "https://github.com/glenngillen/tf/releases/download/v0.1.0/tf_0.1.0_darwin_arm64.tar.gz",
+    "supported_min_macos": "27.0"
+  },
+  "source": {
+    "repository": "glenngillen/tf",
+    "revision": "e721c85bfba9f8f6419239d7fd5f991df88f409f",
+    "commit_time": "2026-11-23T03:49:09Z",
+    "tracked_tree_clean": true,
+    "export": "git archive --format=tar e721c85bfba9f8f6419239d7fd5f991df88f409f"
+  },
+  "toolchain": {
+    "go_binary": "/private/var/synapse/agent-home/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.25.13.darwin-arm64/bin/go",
+    "go_version": "go1.25.13",
+    "goroot": "/private/var/synapse/agent-home/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.25.13.darwin-arm64",
+    "go_mod_go": "1.25.0"
+  },
+  "build": {
+    "command": [
+      "go",
+      "build",
+      "-trimpath",
+      "-buildvcs=false",
+      "-ldflags=-s -w -buildid="
+    ],
+    "env_overlay": [
+      "GOOS=darwin",
+      "GOARCH=arm64",
+      "CGO_ENABLED=0",
+      "GOTOOLCHAIN=local",
+      "GOFLAGS=-mod=readonly",
+      "GOCACHE=\u003cwork\u003e/gocache",
+      "GOMODCACHE=\u003cwork\u003e/gomodcache",
+      "GOPROXY=file:///var/synapse/agent-home/go/pkg/mod/cache/download",
+      "GOSUMDB=off",
+      "GOENV=off"
+    ],
+    "deployment_target": "MACOSX_DEPLOYMENT_TARGET not used: CGO_ENABLED=0 internal linking; the binary's own Mach-O minimum is recorded under binary.macho.min_os"
+  },
+  "binary": {
+    "path": "tf_0.1.0_darwin_arm64/tf",
+    "sha256": "4be0314452ef726348da39457239de13878c03311b3a96e8a451f0e4bc4a5745",
+    "size": 3816674,
+    "mode": "0755",
+    "macho": {
+      "fat": false,
+      "cpu": "arm64",
+      "file_type": "Exec",
+      "platform": "macOS",
+      "min_os": "12.0.0",
+      "sdk": "12.0.0",
+      "load_command": "LC_BUILD_VERSION"
+    },
+    "min_os_below_supported_floor": true
+  },
+  "signing": {
+    "policy": "ad-hoc only (Go linker signature); no Developer ID signing; not notarized",
+    "notarized": false,
+    "verify_command": "codesign --verify --strict --verbose=2 tf",
+    "verify_output": "tf: valid on disk\ntf: satisfies its Designated Requirement",
+    "display": {
+      "identifier": "a.out",
+      "format": "Mach-O thin (arm64)",
+      "code_directory": "20400 size=29694 flags=0x20002(adhoc,linker-signed) hashes=925+0 location=embedded",
+      "signature": "adhoc",
+      "team_identifier": "not set",
+      "linker_signed": true,
+      "adhoc": true
+    },
+    "display_raw": "Executable=tf\nIdentifier=a.out\nFormat=Mach-O thin (arm64)\nCodeDirectory v=20400 size=29694 flags=0x20002(adhoc,linker-signed) hashes=925+0 location=embedded\nVersionPlatform=1\nVersionMin=786432\nVersionSDK=786432\nHash type=sha256 size=32\nCandidateCDHash sha256=acdbd78ef689b43b86ea9301be6d8a5d4e2da49d\nCandidateCDHashFull sha256=acdbd78ef689b43b86ea9301be6d8a5d4e2da49daab02ff243b0ebec2eb37d7f\nHash choices=sha256\nCMSDigest=acdbd78ef689b43b86ea9301be6d8a5d4e2da49daab02ff243b0ebec2eb37d7f\nCMSDigestType=2\nExecutable Segment base=0\nExecutable Segment limit=1933312\nExecutable Segment flags=0x1\nPage size=4096\nCDHash=acdbd78ef689b43b86ea9301be6d8a5d4e2da49d\nSignature=adhoc\nInfo.plist=not bound\nTeamIdentifier=not set\nSealed Resources=none\nInternal requirements=none\n"
+  },
+  "licensing": {
+    "project_license": "GPL-3.0-only",
+    "project_license_sha256": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986",
+    "inventory_sha256": "ec4b7c124af9e9d1b0824dda92dec27014f4dd241f596492cb8fa682d18aad23",
+    "components": 23
+  },
+  "archive": {
+    "name": "tf_0.1.0_darwin_arm64.tar.gz",
+    "sha256": "5308b4fe31aad3dec28655e7c5dccbda6d78db52b8e4cb97717cac98242c8de8",
+    "size": 1473737,
+    "entries": [
+      {
+        "path": "tf_0.1.0_darwin_arm64",
+        "mode": "0755",
+        "size": 0,
+        "dir": true
+      },
+      {
+        "path": "tf_0.1.0_darwin_arm64/LICENSE",
+        "mode": "0644",
+        "size": 35149,
+        "sha256": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986"
+      },
+      {
+        "path": "tf_0.1.0_darwin_arm64/SOURCE.md",
+        "mode": "0644",
+        "size": 1318,
+        "sha256": "9cb4da9e38842b94e91f68acbc7a9c399d5a9b84fd0937d5455606ec27a6bd6d"
+      },
+      {
+        "path": "tf_0.1.0_darwin_arm64/tf",
+        "mode": "0755",
+        "size": 3816674,
+        "sha256": "4be0314452ef726348da39457239de13878c03311b3a96e8a451f0e4bc4a5745"
+      },
+      {
+        "path": "tf_0.1.0_darwin_arm64/third_party",
+        "mode": "0755",
+        "size": 0,
+        "dir": true
+      },
+      {
+        "path": "tf_0.1.0_darwin_arm64/third_party/NOTICES.md",
+        "mode": "0644",
+        "size": 3363,
+        "sha256": "75502ac59ed7511e116dacfbe578fcb2c32c2fbda1b34dd64ca77181cd09fa49"
+      },
+      {
+        "path": "tf_0.1.0_darwin_arm64/third_party/github.com",
+        "mode": "0755",
+        "size": 0,
+        "dir": true
+      },
+      {
+        "path": "tf_0.1.0_darwin_arm64/third_party/github.com/atotto",
+        "mode": "0755",
+        "size": 0,
+        "dir": true
+      },
+      {
+        "path": "tf_0.1.0_darwin_arm64/third_party/github.com/atotto/clipboard@v0.1.4",
+        "mode": "0755",
+        "size": 0,
+        "dir": true
+      },
+      {
+        "path": "tf_0.1.0_darwin_arm64/third_party/github.com/atotto/clipboard@v0.1.4/LICENSE",
+        "mode": "0644",
+        "size": 1471,
+        "sha256": "2c4bac8e2a97180d6e7758c37de85d1cda1859aaf85b56da15d935d2d9a5564f"
+      },
+      {
+        "path": "tf_0.1.0_darwin_arm64/third_party/github.com/aymanbagabas",
+        "mode": "0755",
+        "size": 0,
+        "dir": true
+      },
+      {
+        "path": "tf_0.1.0_darwin_arm64/third_party/github.com/aymanbagabas/go-osc52",
+        "mode": "0755",
+        "size": 0,
+        "dir": true
+      },
+      {
+        "path": "tf_0.1.0_darwin_arm64/third_party/github.com/aymanbagabas/go-osc52/v2@v2.0.1",
+        "mode": "0755",
+        "size": 0,
+        "dir": true
+      },
+      {
+        "path": "tf_0.1.0_darwin_arm64/third_party/github.com/aymanbagabas/go-osc52/v2@v2.0.1/LICENSE",
+        "mode": "0644",
+        "size": 1070,
+        "sha256": "11319e34d9dac2f45392f14f4f62e28b24173cfa13d39b32e7b7b66c2f3bdccd"
+      },
+      {
+        "path": "tf_0.1.0_darwin_arm64/third_party/github.com/charmbracelet",
+        "mode": "0755",
+        "size": 0,
+        "dir": true
+      },
+      {
+        "path": "tf_0.1.0_darwin_arm64/third_party/github.com/charmbracelet/bubbles@v1.0.0",
+        "mode": "0755",
+        "size": 0,
+        "dir": true
+      },
+      {
+        "path": "tf_0.1.0_darwin_arm64/third_party/github.com/charmbracelet/bubbles@v1.0.0/LICENSE",
+        "mode": "0644",
+        "size": 1080,
+        "sha256": "69793670485e4ae8bf28fcbe5639141f604256d5bb6c1862571f3a32823fa221"
+      },
+      {
+        "path": "tf_0.1.0_darwin_arm64/third_party/github.com/charmbracelet/bubbletea@v1.3.10",
+        "mode": "0755",
+        "size": 0,
+        "dir": true
+      },
+      {
+        "path": "tf_0.1.0_darwin_arm64/third_party/github.com/charmbracelet/bubbletea@v1.3.10/LICENSE",
+        "mode": "0644",
+        "size": 1080,
+        "sha256": "69793670485e4ae8bf28fcbe5639141f604256d5bb6c1862571f3a32823fa221"
+      },
+      {
+        "path": "tf_0.1.0_darwin_arm64/third_party/github.com/charmbracelet/colorprofile@v0.4.1",
+        "mode": "0755",
+        "size": 0,
+        "dir": true
+      },
+      {
+        "path": "tf_0.1.0_darwin_arm64/third_party/github.com/charmbracelet/colorprofile@v0.4.1/LICENSE",
+        "mode": "0644",
+        "size": 1080,
+        "sha256": "57d6eeeb336030b89c0e0d12cf869f84b97a481cd00b350ef21fca995da5a39a"
+      },
+      {
+        "path": "tf_0.1.0_darwin_arm64/third_party/github.com/charmbracelet/lipgloss@v1.1.0",
+        "mode": "0755",
+        "size": 0,
+        "dir": true
+      },
+      {
+        "path": "tf_0.1.0_darwin_arm64/third_party/github.com/charmbracelet/lipgloss@v1.1.0/LICENSE",
+        "mode": "0644",
+        "size": 1080,
+        "sha256": "699cffa88b62691ea09706d356e5ee0982e87ca2b1c58ca682f27d6ae87f9efc"
+      },
+      {
+        "path": "tf_0.1.0_darwin_arm64/third_party/github.com/charmbracelet/x",
+        "mode": "0755",
+        "size": 0,
+        "dir": true
+      },
+      {
+        "path": "tf_0.1.0_darwin_arm64/third_party/github.com/charmbracelet/x/ansi@v0.11.6",
+        "mode": "0755",
+        "size": 0,
+        "dir": true
+      },
+      {
+        "path": "tf_0.1.0_darwin_arm64/third_party/github.com/charmbracelet/x/ansi@v0.11.6/LICENSE",
+        "mode": "0644",
+        "size": 1076,
+        "sha256": "0baa4a5942a801d93f4050d2bc0039d8c037105fcd335230d118eec99a11782b"
+      },
+      {
+        "path": "tf_0.1.0_darwin_arm64/third_party/github.com/charmbracelet/x/cellbuf@v0.0.15",
+        "mode": "0755",
+        "size": 0,
+        "dir": true
+      },
+      {
+        "path": "tf_0.1.0_darwin_arm64/third_party/github.com/charmbracelet/x/cellbuf@v0.0.15/LICENSE",
+        "mode": "0644",
+        "size": 1076,
+        "sha256": "0baa4a5942a801d93f4050d2bc0039d8c037105fcd335230d118eec99a11782b"
+      },
+      {
+        "path": "tf_0.1.0_darwin_arm64/third_party/github.com/charmbracelet/x/term@v0.2.2",
+        "mode": "0755",
+        "size": 0,
+        "dir": true
+      },
+      {
+        "path": "tf_0.1.0_darwin_arm64/third_party/github.com/charmbracelet/x/term@v0.2.2/LICENSE",
+        "mode": "0644",
+        "size": 1076,
+        "sha256": "0baa4a5942a801d93f4050d2bc0039d8c037105fcd335230d118eec99a11782b"
+      },
+      {
+        "path": "tf_0.1.0_darwin_arm64/third_party/github.com/clipperhouse",
+        "mode": "0755",
+        "size": 0,
+        "dir": true
+      },
+      {
+        "path": "tf_0.1.0_darwin_arm64/third_party/github.com/clipperhouse/displaywidth@v0.9.0",
+        "mode": "0755",
+        "size": 0,
+        "dir": true
+      },
+      {
+        "path": "tf_0.1.0_darwin_arm64/third_party/github.com/clipperhouse/displaywidth@v0.9.0/LICENSE",
+        "mode": "0644",
+        "size": 1069,
+        "sha256": "fcdcc889a11c39c73d36019b838af41b418eb7811af12b746ace40c3074bb96c"
+      },
+      {
+        "path": "tf_0.1.0_darwin_arm64/third_party/github.com/clipperhouse/stringish@v0.1.1",
+        "mode": "0755",
+        "size": 0,
+        "dir": true
+      },
+      {
+        "path": "tf_0.1.0_darwin_arm64/third_party/github.com/clipperhouse/stringish@v0.1.1/LICENSE",
+        "mode": "0644",
+        "size": 1069,
+        "sha256": "fcdcc889a11c39c73d36019b838af41b418eb7811af12b746ace40c3074bb96c"
+      },
+      {
+        "path": "tf_0.1.0_darwin_arm64/third_party/github.com/clipperhouse/uax29",
+        "mode": "0755",
+        "size": 0,
+        "dir": true
+      },
+      {
+        "path": "tf_0.1.0_darwin_arm64/third_party/github.com/clipperhouse/uax29/v2@v2.5.0",
+        "mode": "0755",
+        "size": 0,
+        "dir": true
+      },
+      {
+        "path": "tf_0.1.0_darwin_arm64/third_party/github.com/clipperhouse/uax29/v2@v2.5.0/LICENSE",
+        "mode": "0644",
+        "size": 1069,
+        "sha256": "07e9e3daaccc707c9b7d535ed1405a65d37919fdd42197fe55e68820e974688c"
+      },
+      {
+        "path": "tf_0.1.0_darwin_arm64/third_party/github.com/lucasb-eyer",
+        "mode": "0755",
+        "size": 0,
+        "dir": true
+      },
+      {
+        "path": "tf_0.1.0_darwin_arm64/third_party/github.com/lucasb-eyer/go-colorful@v1.3.0",
+        "mode": "0755",
+        "size": 0,
+        "dir": true
+      },
+      {
+        "path": "tf_0.1.0_darwin_arm64/third_party/github.com/lucasb-eyer/go-colorful@v1.3.0/LICENSE",
+        "mode": "0644",
+        "size": 1055,
+        "sha256": "1e4cf2a117516ec1b54041d68ed4f5d331878b04de3386f4790e7b5b9c04e1ec"
+      },
+      {
+        "path": "tf_0.1.0_darwin_arm64/third_party/github.com/mattn",
+        "mode": "0755",
+        "size": 0,
+        "dir": true
+      },
+      {
+        "path": "tf_0.1.0_darwin_arm64/third_party/github.com/mattn/go-isatty@v0.0.20",
+        "mode": "0755",
+        "size": 0,
+        "dir": true
+      },
+      {
+        "path": "tf_0.1.0_darwin_arm64/third_party/github.com/mattn/go-isatty@v0.0.20/LICENSE",
+        "mode": "0644",
+        "size": 1099,
+        "sha256": "08eab1118c80885fa1fa6a6dd7303f65a379fcb3733e063d20d1bbc2c76e6fa1"
+      },
+      {
+        "path": "tf_0.1.0_darwin_arm64/third_party/github.com/mattn/go-runewidth@v0.0.19",
+        "mode": "0755",
+        "size": 0,
+        "dir": true
+      },
+      {
+        "path": "tf_0.1.0_darwin_arm64/third_party/github.com/mattn/go-runewidth@v0.0.19/LICENSE",
+        "mode": "0644",
+        "size": 1085,
+        "sha256": "88a2379b3ca34bf5c57127aff9dcb802bbb60ece0805cdbda65b3bd115f971d9"
+      },
+      {
+        "path": "tf_0.1.0_darwin_arm64/third_party/github.com/muesli",
+        "mode": "0755",
+        "size": 0,
+        "dir": true
+      },
+      {
+        "path": "tf_0.1.0_darwin_arm64/third_party/github.com/muesli/ansi@v0.0.0-20230316100256-276c6243b2f6",
+        "mode": "0755",
+        "size": 0,
+        "dir": true
+      },
+      {
+        "path": "tf_0.1.0_darwin_arm64/third_party/github.com/muesli/ansi@v0.0.0-20230316100256-276c6243b2f6/LICENSE",
+        "mode": "0644",
+        "size": 1079,
+        "sha256": "43f65e00e8919fa43c5f45bb2ae578b6d3ee823eb99aa14c85c9ecd06e0350b5"
+      },
+      {
+        "path": "tf_0.1.0_darwin_arm64/third_party/github.com/muesli/cancelreader@v0.2.2",
+        "mode": "0755",
+        "size": 0,
+        "dir": true
+      },
+      {
+        "path": "tf_0.1.0_darwin_arm64/third_party/github.com/muesli/cancelreader@v0.2.2/LICENSE",
+        "mode": "0644",
+        "size": 1095,
+        "sha256": "8c139dbbc83b4fb055b4100b6b9402f7de3dd6bbca05015bdfcc4b392c8cfd5f"
+      },
+      {
+        "path": "tf_0.1.0_darwin_arm64/third_party/github.com/muesli/termenv@v0.16.0",
+        "mode": "0755",
+        "size": 0,
+        "dir": true
+      },
+      {
+        "path": "tf_0.1.0_darwin_arm64/third_party/github.com/muesli/termenv@v0.16.0/LICENSE",
+        "mode": "0644",
+        "size": 1079,
+        "sha256": "233e8cf9a812999ccee4d3edb270b0f11ab3539658e680bcb873604915ca5038"
+      },
+      {
+        "path": "tf_0.1.0_darwin_arm64/third_party/github.com/rivo",
+        "mode": "0755",
+        "size": 0,
+        "dir": true
+      },
+      {
+        "path": "tf_0.1.0_darwin_arm64/third_party/github.com/rivo/uniseg@v0.4.7",
+        "mode": "0755",
+        "size": 0,
+        "dir": true
+      },
+      {
+        "path": "tf_0.1.0_darwin_arm64/third_party/github.com/rivo/uniseg@v0.4.7/LICENSE.txt",
+        "mode": "0644",
+        "size": 1072,
+        "sha256": "a59885f5f0f3b3c07cf9444db5fe399b6f0791eac82055f7b85cc65500551039"
+      },
+      {
+        "path": "tf_0.1.0_darwin_arm64/third_party/github.com/xo",
+        "mode": "0755",
+        "size": 0,
+        "dir": true
+      },
+      {
+        "path": "tf_0.1.0_darwin_arm64/third_party/github.com/xo/terminfo@v0.0.0-20220910002029-abceb7e1c41e",
+        "mode": "0755",
+        "size": 0,
+        "dir": true
+      },
+      {
+        "path": "tf_0.1.0_darwin_arm64/third_party/github.com/xo/terminfo@v0.0.0-20220910002029-abceb7e1c41e/LICENSE",
+        "mode": "0644",
+        "size": 1078,
+        "sha256": "1f5f51151ba96f0492ce288bd007242f924fdad9f04002e175e951644340a891"
+      },
+      {
+        "path": "tf_0.1.0_darwin_arm64/third_party/go@go1.25.13",
+        "mode": "0755",
+        "size": 0,
+        "dir": true
+      },
+      {
+        "path": "tf_0.1.0_darwin_arm64/third_party/go@go1.25.13/LICENSE",
+        "mode": "0644",
+        "size": 1453,
+        "sha256": "911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad"
+      },
+      {
+        "path": "tf_0.1.0_darwin_arm64/third_party/go@go1.25.13/PATENTS",
+        "mode": "0644",
+        "size": 1303,
+        "sha256": "96f408bfae65bf137fc2525d3ecb030271c50c1e90799f87abf8846d8dd505cc"
+      },
+      {
+        "path": "tf_0.1.0_darwin_arm64/third_party/golang.org",
+        "mode": "0755",
+        "size": 0,
+        "dir": true
+      },
+      {
+        "path": "tf_0.1.0_darwin_arm64/third_party/golang.org/x",
+        "mode": "0755",
+        "size": 0,
+        "dir": true
+      },
+      {
+        "path": "tf_0.1.0_darwin_arm64/third_party/golang.org/x/sys@v0.47.0",
+        "mode": "0755",
+        "size": 0,
+        "dir": true
+      },
+      {
+        "path": "tf_0.1.0_darwin_arm64/third_party/golang.org/x/sys@v0.47.0/LICENSE",
+        "mode": "0644",
+        "size": 1453,
+        "sha256": "911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad"
+      },
+      {
+        "path": "tf_0.1.0_darwin_arm64/third_party/golang.org/x/sys@v0.47.0/PATENTS",
+        "mode": "0644",
+        "size": 1303,
+        "sha256": "96f408bfae65bf137fc2525d3ecb030271c50c1e90799f87abf8846d8dd505cc"
+      },
+      {
+        "path": "tf_0.1.0_darwin_arm64/third_party/golang.org/x/term@v0.45.0",
+        "mode": "0755",
+        "size": 0,
+        "dir": true
+      },
+      {
+        "path": "tf_0.1.0_darwin_arm64/third_party/golang.org/x/term@v0.45.0/LICENSE",
+        "mode": "0644",
+        "size": 1453,
+        "sha256": "911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad"
+      },
+      {
+        "path": "tf_0.1.0_darwin_arm64/third_party/golang.org/x/term@v0.45.0/PATENTS",
+        "mode": "0644",
+        "size": 1303,
+        "sha256": "96f408bfae65bf137fc2525d3ecb030271c50c1e90799f87abf8846d8dd505cc"
+      },
+      {
+        "path": "tf_0.1.0_darwin_arm64/third_party/inventory.json",
+        "mode": "0644",
+        "size": 13137,
+        "sha256": "ec4b7c124af9e9d1b0824dda92dec27014f4dd241f596492cb8fa682d18aad23"
+      }
+    ]
+  },
+  "checks": [
+    {
+      "name": "source-export",
+      "status": "passed",
+      "detail": "git archive of e721c85bfba9f8f6419239d7fd5f991df88f409f; tracked tree clean"
+    },
+    {
+      "name": "toolchain",
+      "status": "passed",
+      "detail": "go1.25.13 satisfies go.mod go 1.25.0"
+    },
+    {
+      "name": "licensing-source",
+      "status": "passed",
+      "detail": "LICENSE sha256 3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986; 23 inventory components verified"
+    },
+    {
+      "name": "build",
+      "status": "passed",
+      "detail": "/private/var/synapse/agent-home/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.25.13.darwin-arm64/bin/go build -trimpath -buildvcs=false -ldflags=-s -w -buildid= -o /Volumes/Development/personal/tf/.worktrees/tf-24d-733/.tmp/release/e721c85bfba9f8f6419239d7fd5f991df88f409f/production/build/tf ./cmd/tf"
+    },
+    {
+      "name": "macho",
+      "status": "passed",
+      "detail": "thin arm64 Exec; binary minimum macOS 12.0.0 (LC_BUILD_VERSION); supported floor 27.0 enforced by formula"
+    },
+    {
+      "name": "licensing-coverage",
+      "status": "passed",
+      "detail": "22 linked modules plus toolchain go1.25.13 match the inventory"
+    },
+    {
+      "name": "signature",
+      "status": "passed",
+      "detail": "codesign --verify passed; Signature=adhoc; linker-signed=true; not notarized"
+    },
+    {
+      "name": "archive",
+      "status": "passed",
+      "detail": "extracted 71 entries; digests and modes match; extracted binary signature verifies"
+    }
+  ],
+  "notes": [
+    "Nonpublishing local package run: no upload, tag, push or provider operation was performed.",
+    "Terraform and OpenTofu are not included; tf delegates to a separately installed engine.",
+    "tf version is selected-engine pass-through and cannot identify this artifact; use these digests.",
+    "The binary declares macOS 12.0.0 as its minimum; support remains macOS 27.0 or later on Apple Silicon, enforced by the formula."
+  ],
+  "created_at": "2026-11-23T03:49:26Z"
+}

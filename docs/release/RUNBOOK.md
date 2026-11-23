@@ -173,7 +173,9 @@ labelled `LOCAL REHEARSAL` and fails production verification.
 ### Isolated install/upgrade rehearsal (macOS 27+ Apple Silicon host only)
 
 The rehearsal uses a separate Homebrew checkout inside the worktree. It never
-uses or modifies `/opt/homebrew` or `/usr/local`:
+uses or modifies `/opt/homebrew` or `/usr/local`. Install the Xcode Command
+Line Tools first; Homebrew expects them for formulae without bottles, and this
+formula has none.
 
 ```sh
 git clone --depth 1 https://github.com/Homebrew/brew .tmp/rehearsal-homebrew

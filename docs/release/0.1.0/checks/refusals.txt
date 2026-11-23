@@ -1,0 +1,18 @@
+$ tf-release package --revision e721c85bfba9f8f6419239d7fd5f991df88f409f --out dist/release/e721c85bfba9f8f6419239d7fd5f991df88f409f/production (existing) ...
+tf-release: output directory $PWD/dist/release/e721c85bfba9f8f6419239d7fd5f991df88f409f/production is not empty; refusing to overwrite existing artifacts
+exit 1
+$ tf-release package --revision e721c85 ...
+tf-release: revision "e721c85" must be a full 40-character commit hash
+exit 1
+$ tf-release package --go go (nix go1.25.5) ...
+tf-release: inventory records toolchain go1.25.13 but the build would use go1.25.5; licensing material must match the toolchain
+exit 1
+$ tf-release licenses verify --go go (nix go1.25.5)
+tf-release: Go toolchain go1.25.5 at /nix/store/wh88zz6r1ihcp2mm7ys1f2anp8aga6n2-go-1.25.5/share/go: missing LICENSE: open /nix/store/wh88zz6r1ihcp2mm7ys1f2anp8aga6n2-go-1.25.5/share/go/LICENSE: no such file or directory (use the official golang.org/toolchain distribution)
+exit 1
+$ tf-release package --out /tmp/outside ...
+tf-release: output directory "/private/tmp/tf-outside" must be an absolute path inside the repository $PWD
+exit 1
+$ tf-release package --kind beta ...
+tf-release: unknown artifact kind "beta"
+exit 1
