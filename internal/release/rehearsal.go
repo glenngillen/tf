@@ -156,6 +156,7 @@ type rehearsal struct {
 	current     *ScenarioResult
 	summary     RehearsalSummary
 	prefix      string
+	cellar      string // Homebrew's actual Cellar (brew --cellar)
 	tapDir      string
 	prod        Manifest
 	pred        Manifest
@@ -345,22 +346,42 @@ func (h *rehearsal) preflight() error {
 	}
 	prefix := h.brew("--prefix")
 	repo := h.brew("--repository")
+	cellar := h.brew("--cellar")
 	version := h.brew("--version")
 	h.prefix = trim(prefix.Stdout)
+	h.cellar = trim(cellar.Stdout)
 	h.summary.Homebrew["brew"] = h.cfg.Brew
 	h.summary.Homebrew["prefix"] = h.prefix
 	h.summary.Homebrew["repository"] = trim(repo.Stdout)
+	h.summary.Homebrew["cellar"] = h.cellar
 	h.summary.Homebrew["version"] = strings.SplitN(trim(version.Stdout), "\n", 2)[0]
-	if !prefix.OK() || !repo.OK() || !version.OK() {
+	if !prefix.OK() || !repo.OK() || !cellar.OK() || !version.OK() {
 		return h.refuse("homebrew-isolation", "isolated brew at %s is not usable (exit %d)", h.cfg.Brew, prefix.ExitCode)
 	}
-	for _, p := range []string{h.prefix, trim(repo.Stdout)} {
-		if !filepath.IsAbs(p) || !InsideDir(h.cfg.Repo, p) || InsideDir(h.cfg.Stage, p) {
-			return h.refuse("homebrew-isolation", "Homebrew path %s must be a dedicated directory inside the repository %s (unsafe destination)", p, h.cfg.Repo)
+	// Validate lexical and resolved locations: Homebrew writes through any
+	// symlinked prefix, Cellar or link directory, so each must resolve to a
+	// dedicated directory inside the repository and outside the staging area.
+	paths := []string{h.prefix, trim(repo.Stdout), h.cellar}
+	for _, d := range prefixWriteDirs {
+		paths = append(paths, filepath.Join(h.prefix, d))
+	}
+	realStage, stageErr := ResolvePath(h.cfg.Stage)
+	for _, p := range paths {
+		inside, resolved := ResolvedInside(h.cfg.Repo, p)
+		if !filepath.IsAbs(p) || !InsideDir(h.cfg.Repo, p) || InsideDir(h.cfg.Stage, p) ||
+			!inside || stageErr != nil || InsideDir(realStage, resolved) {
+			return h.refuse("homebrew-isolation", "Homebrew path %s (resolved %q) must be a dedicated directory inside the repository %s (unsafe destination)", p, resolved, h.cfg.Repo)
 		}
 	}
+	h.check("homebrew-cellar", true, "Cellar %s resolves inside the repository", h.cellar)
 	h.check("homebrew-isolation", true, "isolated prefix %s (Homebrew %s)", h.prefix, h.summary.Homebrew["version"])
 	return nil
+}
+
+// prefixWriteDirs are prefix subdirectories Homebrew may create or link into.
+var prefixWriteDirs = []string{
+	"bin", "sbin", "opt", "Cellar", "Caskroom", "etc", "include", "lib", "share", "var",
+	"Frameworks", filepath.Join("Library", "Taps"),
 }
 
 func (h *rehearsal) loadArtifact(in ArtifactInput, kind Kind) (Manifest, ArtifactRecord, []byte, error) {
@@ -464,7 +485,8 @@ func (h *rehearsal) tapSetup() error {
 	}
 	repo := h.brew("--repository", rehearsalTap)
 	h.tapDir = trim(repo.Stdout)
-	if !repo.OK() || !InsideDir(h.summary.Homebrew["repository"], h.tapDir) {
+	inside, _ := ResolvedInside(h.summary.Homebrew["repository"], h.tapDir)
+	if !repo.OK() || !InsideDir(h.summary.Homebrew["repository"], h.tapDir) || !inside {
 		return fmt.Errorf("tap directory %q is not inside the isolated Homebrew repository", h.tapDir)
 	}
 	h.check("tap", true, "local tap %s at %s", rehearsalTap, h.tapDir)
@@ -521,7 +543,7 @@ func (h *rehearsal) verifyInstalled(m Manifest) string {
 	h.check("installed-version", list.OK() && hasVersion(trim(list.Stdout), m.Identity.Version), "brew list --versions tf: %q", trim(list.Stdout))
 	link := filepath.Join(h.prefix, "bin", "tf")
 	resolved, err := filepath.EvalSymlinks(link)
-	keg := filepath.Join(h.prefix, "Cellar", "tf", m.Identity.Version)
+	keg := filepath.Join(h.cellar, "tf", m.Identity.Version)
 	kegResolved, _ := filepath.EvalSymlinks(keg)
 	h.check("selected-executable", err == nil && kegResolved != "" && InsideDir(kegResolved, resolved), "%s -> %s (expected inside %s)", link, resolved, keg)
 	opt, optErr := filepath.EvalSymlinks(filepath.Join(h.prefix, "opt", "tf"))
@@ -566,7 +588,7 @@ func (h *rehearsal) compareFile(name, path, want string) {
 
 func (h *rehearsal) cleanInstall() error {
 	installed := h.brew("list", "--versions", "tf")
-	_, statErr := os.Lstat(filepath.Join(h.prefix, "Cellar", "tf"))
+	_, statErr := os.Lstat(filepath.Join(h.cellar, "tf"))
 	empty := installed.Err == nil && (installed.ExitCode == 0 || installed.ExitCode == 1) && trim(installed.Stdout) == "" && trim(installed.Stderr) == "" && os.IsNotExist(statErr)
 	if !h.check("initial-installation-empty", empty, "brew list exit %d, versions %q; Cellar/tf: %v", installed.ExitCode, trim(installed.Stdout), statErr) {
 		return errors.New("clean install requires no existing tf installation")

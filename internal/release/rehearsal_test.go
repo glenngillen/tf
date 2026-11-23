@@ -70,6 +70,8 @@ func (b *fakeBrew) brew(args []string) Result {
 	switch strings.Join(args, " ") {
 	case "--prefix", "--repository":
 		return Result{Stdout: []byte(b.prefix + "\n")}
+	case "--cellar":
+		return Result{Stdout: []byte(filepath.Join(b.prefix, "Cellar") + "\n")}
 	case "--version":
 		return Result{Stdout: []byte("Homebrew 5.0.0\n")}
 	case "--repository tfrehearsal/local":
@@ -424,6 +426,52 @@ func TestRehearsalEvidenceWriteFailures(t *testing.T) {
 			}
 			if len(sc.Checks) != 1 || sc.Checks[0].Status != statusFailed {
 				t.Fatalf("missing failure check: %+v", sc)
+			}
+		})
+	}
+}
+
+func TestRehearsalRefusesSymlinkEscapes(t *testing.T) {
+	cases := map[string]func(f *rehearsalFixture, outside string){
+		"symlinked stage": func(f *rehearsalFixture, outside string) {
+			_ = os.MkdirAll(filepath.Dir(f.cfg.Stage), 0o755)
+			if err := os.Symlink(outside, f.cfg.Stage); err != nil {
+				t.Fatal(err)
+			}
+		},
+		"symlinked prefix": func(f *rehearsalFixture, outside string) {
+			_ = os.MkdirAll(filepath.Dir(f.brew.prefix), 0o755)
+			if err := os.Symlink(outside, f.brew.prefix); err != nil {
+				t.Fatal(err)
+			}
+		},
+		"symlinked cellar": func(f *rehearsalFixture, outside string) {
+			_ = os.MkdirAll(f.brew.prefix, 0o755)
+			if err := os.Symlink(outside, filepath.Join(f.brew.prefix, "Cellar")); err != nil {
+				t.Fatal(err)
+			}
+		},
+		"symlinked bin": func(f *rehearsalFixture, outside string) {
+			_ = os.MkdirAll(f.brew.prefix, 0o755)
+			if err := os.Symlink(outside, filepath.Join(f.brew.prefix, "bin")); err != nil {
+				t.Fatal(err)
+			}
+		},
+	}
+	for name, mutate := range cases {
+		t.Run(name, func(t *testing.T) {
+			f := newRehearsalFixture(t)
+			outside := t.TempDir()
+			mutate(f, outside)
+			s, err := Rehearse(context.Background(), f.brew, f.cfg)
+			if err == nil && (s.Status != "refused" || s.Passed()) {
+				t.Fatalf("status %s", s.Status)
+			}
+			if f.brew.installs != 0 {
+				t.Fatal("brew install ran with an escaping destination")
+			}
+			if entries, _ := os.ReadDir(outside); len(entries) != 0 {
+				t.Fatalf("wrote outside the repository: %v", entries)
 			}
 		})
 	}

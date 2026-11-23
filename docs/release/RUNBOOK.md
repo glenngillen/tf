@@ -190,7 +190,11 @@ go run ./cmd/tf-release rehearse \
 
 The rehearsal refuses hosts below macOS 27.0 or not arm64, standard Homebrew
 installations, Homebrew paths outside the repository, and a non-empty staging
-directory. It runs these scenarios in order:
+directory. Containment is checked on resolved paths: a staging directory,
+Homebrew prefix, repository, actual Cellar (`brew --cellar`), tap or prefix link
+directory (`bin`, `opt`, ...) that is or sits below a symlink resolving outside
+the repository is refused before anything is written. The packager applies the
+same resolved check to `--out` and its work directory. It runs these scenarios in order:
 
 1. `preflight`: host and Homebrew identification and isolation.
 2. `artifacts`: manifest validation and digests, plus generation of the formulas.

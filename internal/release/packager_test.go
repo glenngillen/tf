@@ -243,3 +243,57 @@ func TestInsideDir(t *testing.T) {
 		t.Fatal("InsideDir")
 	}
 }
+
+func TestPackageRefusesSymlinkEscapes(t *testing.T) {
+	cases := map[string]func(f *packageFixture, outside string){
+		"empty symlinked out dir": func(f *packageFixture, outside string) {
+			if err := os.Symlink(outside, f.opts.OutDir); err != nil {
+				t.Fatal(err)
+			}
+		},
+		"symlinked ancestor of work dir": func(f *packageFixture, outside string) {
+			link := filepath.Join(f.opts.Repo, "escape")
+			if err := os.Symlink(outside, link); err != nil {
+				t.Fatal(err)
+			}
+			f.opts.WorkDir = filepath.Join(link, "nested", "work")
+		},
+	}
+	for name, mutate := range cases {
+		t.Run(name, func(t *testing.T) {
+			f := newPackageFixture(t)
+			outside := t.TempDir()
+			_ = os.MkdirAll(filepath.Dir(f.opts.OutDir), 0o755)
+			mutate(f, outside)
+			_, err := Package(context.Background(), f.runner, f.opts)
+			if err == nil || !strings.Contains(err.Error(), "resolves outside") {
+				t.Fatalf("want symlink escape refusal, got %v", err)
+			}
+			if entries, _ := os.ReadDir(outside); len(entries) != 0 {
+				t.Fatalf("wrote outside the repository: %v", entries)
+			}
+		})
+	}
+}
+
+func TestResolvePath(t *testing.T) {
+	root := t.TempDir()
+	real, _ := filepath.EvalSymlinks(root)
+	outside := t.TempDir()
+	if err := os.Symlink(outside, filepath.Join(root, "link")); err != nil {
+		t.Fatal(err)
+	}
+	got, err := ResolvePath(filepath.Join(root, "a", "b"))
+	if err != nil || got != filepath.Join(real, "a", "b") {
+		t.Fatalf("%s %v", got, err)
+	}
+	if ok, _ := ResolvedInside(root, filepath.Join(root, "a", "b")); !ok {
+		t.Fatal("plain descendant rejected")
+	}
+	if ok, _ := ResolvedInside(root, filepath.Join(root, "link", "x")); ok {
+		t.Fatal("symlink escape accepted")
+	}
+	if ok, _ := ResolvedInside(root, filepath.Join(root, "..", filepath.Base(outside))); ok {
+		t.Fatal("parent escape accepted")
+	}
+}

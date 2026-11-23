@@ -52,14 +52,78 @@ func InsideDir(dir, path string) bool {
 	return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) && !filepath.IsAbs(rel)
 }
 
+// ResolvePath resolves symlinks in the longest existing prefix of path and
+// appends the remaining, not yet existing, components. The result is where a
+// write to path would actually land.
+func ResolvePath(path string) (string, error) {
+	if !filepath.IsAbs(path) {
+		return "", fmt.Errorf("path %q is not absolute", path)
+	}
+	existing, tail := filepath.Clean(path), ""
+	for {
+		if _, err := os.Lstat(existing); err == nil {
+			break
+		} else if !errors.Is(err, fs.ErrNotExist) {
+			return "", err
+		}
+		parent := filepath.Dir(existing)
+		if parent == existing {
+			break
+		}
+		tail = filepath.Join(filepath.Base(existing), tail)
+		existing = parent
+	}
+	resolved, err := filepath.EvalSymlinks(existing)
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(resolved, tail), nil
+}
+
+// ResolvedInside reports whether path, after resolving symlinks in it and its
+// existing ancestors, lies inside root's resolved location. It also returns
+// the resolved path.
+func ResolvedInside(root, path string) (bool, string) {
+	r, err := ResolvePath(root)
+	if err != nil {
+		return false, ""
+	}
+	p, err := ResolvePath(path)
+	if err != nil {
+		return false, ""
+	}
+	return InsideDir(r, p), p
+}
+
 func requireFreshDir(repo, dir, what string) error {
 	if !filepath.IsAbs(dir) || !InsideDir(repo, dir) || filepath.Clean(dir) == filepath.Clean(repo) {
 		return fmt.Errorf("%s %q must be an absolute path inside the repository %s", what, dir, repo)
 	}
+	check := func() error {
+		realRepo, err := ResolvePath(repo)
+		if err != nil {
+			return fmt.Errorf("resolve repository %s: %w", repo, err)
+		}
+		inside, resolved := ResolvedInside(repo, dir)
+		if !inside || resolved == realRepo {
+			return fmt.Errorf("%s %s resolves outside the repository %s (to %q); refusing symlink escape", what, dir, realRepo, resolved)
+		}
+		return nil
+	}
+	if err := check(); err != nil {
+		return err
+	}
+	if fi, err := os.Lstat(dir); err == nil && fi.Mode()&fs.ModeSymlink != 0 {
+		return fmt.Errorf("%s %s is a symlink; it resolves outside the repository or hides the real destination", what, dir)
+	}
 	if entries, err := os.ReadDir(dir); err == nil && len(entries) > 0 {
 		return fmt.Errorf("%s %s is not empty; refusing to overwrite existing artifacts", what, dir)
 	}
-	return os.MkdirAll(dir, 0o755)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return err
+	}
+	// Re-validate after creation in case an ancestor changed meanwhile.
+	return check()
 }
 
 // ParseGoMod extracts the go and toolchain directives.
