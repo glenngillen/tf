@@ -58,4 +58,89 @@ if grep -q 'not-a-real-secret' no-change.events.json; then
   exit 1
 fi
 
+# Enhanced orchestration (non-interactive, forced with --ui=enhanced). These
+# exercise tf's own plan/apply orchestration rather than the raw proxy. They do
+# not certify interactive keyboard review, which needs a real terminal.
+run_enhanced() {
+  "$tf_binary" "--engine=$engine" --ui=enhanced "$@"
+}
+expect_fail() {
+  if "$@"; then
+    echo "expected failure: $*" >&2
+    exit 1
+  fi
+}
+
+"$tf_binary" --tf-version | grep -q '^tf '
+TF_ENGINE=tf-compat-missing-engine "$tf_binary" --tf-version >/dev/null
+
+run_enhanced plan -input=false -lock=false -detailed-exitcode >enhanced-no-change.txt
+if grep -q 'not-a-real-secret' enhanced-no-change.txt; then
+  echo "sensitive output leaked in enhanced no-change plan" >&2
+  exit 1
+fi
+
+status=0
+run_enhanced plan -input=false -lock=false -replace=terraform_data.example -detailed-exitcode >enhanced-plan.txt || status=$?
+if [ "$status" -ne 2 ]; then
+  echo "expected enhanced plan exit code 2, got $status" >&2
+  exit 1
+fi
+grep -q 'terraform_data.example' enhanced-plan.txt
+if grep -q 'not-a-real-secret' enhanced-plan.txt; then
+  echo "sensitive output leaked in enhanced plan" >&2
+  exit 1
+fi
+if ls "${TMPDIR:-/tmp}"/tf-plan-* >/dev/null 2>&1; then
+  echo "managed plan artifact was not cleaned up" >&2
+  exit 1
+fi
+
+# A value named like a subcommand must not trigger enhanced planning.
+run_enhanced state list plan >state-list.txt || true
+if grep -q 'Planned changes' state-list.txt; then
+  echo "argument value 'plan' was treated as the plan subcommand" >&2
+  exit 1
+fi
+
+# Without approval a non-interactive enhanced apply must not change anything.
+resource_id() {
+  run_tf state show -no-color terraform_data.example | sed -n 's/^ *id *= *"\(.*\)"$/\1/p'
+}
+before=$(resource_id)
+[ -n "$before" ]
+run_enhanced apply -input=false -lock=false -replace=terraform_data.example >enhanced-unapproved.txt
+if [ "$(resource_id)" != "$before" ]; then
+  echo "non-interactive enhanced apply changed infrastructure without approval" >&2
+  exit 1
+fi
+
+# A trailing option value (-var-file FILE) is not a saved plan.
+: >extra.tfvars
+run_enhanced apply -input=false -lock=false -auto-approve -replace=terraform_data.example -var-file extra.tfvars >enhanced-apply.txt
+grep -q 'Apply complete' enhanced-apply.txt
+grep -q 'completed successfully' enhanced-apply.txt
+if [ "$(resource_id)" = "$before" ]; then
+  echo "approved enhanced apply did not replace the resource" >&2
+  exit 1
+fi
+
+# An explicitly supplied plan that does not exist fails without re-planning.
+expect_fail run_enhanced apply -input=false missing.tfplan >missing-plan.txt 2>&1
+grep -q 'inspect saved plan missing.tfplan' missing-plan.txt
+if grep -q 'Apply complete' missing-plan.txt; then
+  echo "missing saved plan was replaced by a generated plan" >&2
+  exit 1
+fi
+
+# Unclassified apply flags fall back to the native engine UI.
+expect_fail run_enhanced apply -tf-compat-unknown-flag >unknown-flag.txt 2>&1
+grep -q 'not yet classified for enhanced apply' unknown-flag.txt
+
+# Failure diagnostics reach the user.
+printf 'resource "terraform_data" "broken" {\n  input = var.undefined\n}\n' >broken.tf
+expect_fail run_enhanced plan -input=false -lock=false >broken-plan.txt 2>&1
+grep -qi 'undeclared\|reference to undeclared' broken-plan.txt
+rm -f broken.tf
+
 echo "$engine compatibility checks passed"
