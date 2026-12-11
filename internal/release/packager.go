@@ -348,7 +348,7 @@ func Package(ctx context.Context, r Runner, o PackageOptions) (PackageResult, er
 		Toolchain: ToolchainInfo{GoBinary: o.GoBin, GoVersion: goVersion, GoRoot: goroot, GoModGo: goDirective, GoModToolchain: toolchainDirective},
 		Build: BuildRecord{
 			Command:          append([]string{"go"}, buildArgs[:len(buildArgs)-3]...),
-			EnvOverlay:       append(BuildEnv(), "GOCACHE=<work>/gocache", "GOMODCACHE=<work>/gomodcache", "GOPROXY="+o.ModuleProxy, "GOSUMDB=off", "GOENV=off"),
+			EnvOverlay:       append(BuildEnv(), "GOCACHE=<work>/gocache", "GOMODCACHE=<work>/gomodcache", "GOPROXY="+publicModuleProxy(o.ModuleProxy), "GOSUMDB=off", "GOENV=off"),
 			DeploymentTarget: "MACOSX_DEPLOYMENT_TARGET not used: CGO_ENABLED=0 internal linking; the binary's own Mach-O minimum is recorded under binary.macho.min_os",
 		},
 		Binary:    BinaryInfo{Path: top + "/tf", SHA256: SHA256Hex(bin), Size: int64(len(bin)), Mode: "0755", MachO: machoInfo, MinOSBelowFloor: machoInfo.MinOSBelowFloor(id.MinMacOS)},
@@ -511,4 +511,13 @@ func RenderSourceOffer(m Manifest) string {
 	b.WriteString("- Dependencies: the exact module versions and go.sum hashes are listed in\n  `third_party/inventory.json`; their license texts are under `third_party/`.\n")
 	b.WriteString("- Not included: Terraform and OpenTofu are separately installed programs that\n  tf runs as subprocesses; they are not part of this distribution.\n")
 	return b.String()
+}
+
+// publicModuleProxy keeps host-specific cache paths out of published release
+// metadata; the module versions and hashes in go.sum are what matter.
+func publicModuleProxy(proxy string) string {
+	if strings.HasPrefix(proxy, "file://") {
+		return "file://<local module cache>"
+	}
+	return proxy
 }
