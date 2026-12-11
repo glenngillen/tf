@@ -1,0 +1,376 @@
+{
+  "schema": "tf-third-party-inventory/v1",
+  "target": "darwin/arm64",
+  "generated_by": "go run ./cmd/tf-release licenses sync --go \u003ctoolchain\u003e",
+  "project": {
+    "name": "tf",
+    "license": "GPL-3.0-only",
+    "file": "LICENSE",
+    "sha256": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986"
+  },
+  "excluded": [
+    "Terraform and OpenTofu: separately installed engines resolved at run time; never bundled.",
+    "Test-only modules (for example pgregory.net/rapid) and modules not linked for darwin/arm64."
+  ],
+  "components": [
+    {
+      "path": "go",
+      "version": "go1.25.13",
+      "kind": "toolchain",
+      "license": "BSD-3-Clause",
+      "source": "https://go.dev/dl/ (golang.org/toolchain v0.0.1-go1.25.13.darwin-arm64)",
+      "files": [
+        {
+          "path": "go@go1.25.13/LICENSE",
+          "origin": "LICENSE",
+          "sha256": "911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad"
+        },
+        {
+          "path": "go@go1.25.13/PATENTS",
+          "origin": "PATENTS",
+          "sha256": "96f408bfae65bf137fc2525d3ecb030271c50c1e90799f87abf8846d8dd505cc"
+        }
+      ]
+    },
+    {
+      "path": "github.com/atotto/clipboard",
+      "version": "v0.1.4",
+      "kind": "module",
+      "sum": "h1:EH0zSVneZPSuFR11BlR9YppQTVDbh5+16AmcJi4g1z4=",
+      "license": "BSD-3-Clause",
+      "source": "https://proxy.golang.org/github.com/atotto/clipboard/@v/v0.1.4.zip",
+      "files": [
+        {
+          "path": "github.com/atotto/clipboard@v0.1.4/LICENSE",
+          "origin": "LICENSE",
+          "sha256": "2c4bac8e2a97180d6e7758c37de85d1cda1859aaf85b56da15d935d2d9a5564f"
+        }
+      ]
+    },
+    {
+      "path": "github.com/aymanbagabas/go-osc52/v2",
+      "version": "v2.0.1",
+      "kind": "module",
+      "sum": "h1:HwpRHbFMcZLEVr42D4p7XBqjyuxQH5SMiErDT4WkJ2k=",
+      "license": "MIT",
+      "source": "https://proxy.golang.org/github.com/aymanbagabas/go-osc52/v2/@v/v2.0.1.zip",
+      "files": [
+        {
+          "path": "github.com/aymanbagabas/go-osc52/v2@v2.0.1/LICENSE",
+          "origin": "LICENSE",
+          "sha256": "11319e34d9dac2f45392f14f4f62e28b24173cfa13d39b32e7b7b66c2f3bdccd"
+        }
+      ]
+    },
+    {
+      "path": "github.com/charmbracelet/bubbles",
+      "version": "v1.0.0",
+      "kind": "module",
+      "sum": "h1:12J8/ak/uCZEMQ6KU7pcfwceyjLlWsDLAxB5fXonfvc=",
+      "license": "MIT",
+      "source": "https://proxy.golang.org/github.com/charmbracelet/bubbles/@v/v1.0.0.zip",
+      "files": [
+        {
+          "path": "github.com/charmbracelet/bubbles@v1.0.0/LICENSE",
+          "origin": "LICENSE",
+          "sha256": "69793670485e4ae8bf28fcbe5639141f604256d5bb6c1862571f3a32823fa221"
+        }
+      ]
+    },
+    {
+      "path": "github.com/charmbracelet/bubbletea",
+      "version": "v1.3.10",
+      "kind": "module",
+      "sum": "h1:otUDHWMMzQSB0Pkc87rm691KZ3SWa4KUlvF9nRvCICw=",
+      "license": "MIT",
+      "source": "https://proxy.golang.org/github.com/charmbracelet/bubbletea/@v/v1.3.10.zip",
+      "files": [
+        {
+          "path": "github.com/charmbracelet/bubbletea@v1.3.10/LICENSE",
+          "origin": "LICENSE",
+          "sha256": "69793670485e4ae8bf28fcbe5639141f604256d5bb6c1862571f3a32823fa221"
+        }
+      ]
+    },
+    {
+      "path": "github.com/charmbracelet/colorprofile",
+      "version": "v0.4.1",
+      "kind": "module",
+      "sum": "h1:a1lO03qTrSIRaK8c3JRxJDZOvhvIeSco3ej+ngLk1kk=",
+      "license": "MIT",
+      "source": "https://proxy.golang.org/github.com/charmbracelet/colorprofile/@v/v0.4.1.zip",
+      "files": [
+        {
+          "path": "github.com/charmbracelet/colorprofile@v0.4.1/LICENSE",
+          "origin": "LICENSE",
+          "sha256": "57d6eeeb336030b89c0e0d12cf869f84b97a481cd00b350ef21fca995da5a39a"
+        }
+      ]
+    },
+    {
+      "path": "github.com/charmbracelet/lipgloss",
+      "version": "v1.1.0",
+      "kind": "module",
+      "sum": "h1:vYXsiLHVkK7fp74RkV7b2kq9+zDLoEU4MZoFqR/noCY=",
+      "license": "MIT",
+      "source": "https://proxy.golang.org/github.com/charmbracelet/lipgloss/@v/v1.1.0.zip",
+      "files": [
+        {
+          "path": "github.com/charmbracelet/lipgloss@v1.1.0/LICENSE",
+          "origin": "LICENSE",
+          "sha256": "699cffa88b62691ea09706d356e5ee0982e87ca2b1c58ca682f27d6ae87f9efc"
+        }
+      ]
+    },
+    {
+      "path": "github.com/charmbracelet/x/ansi",
+      "version": "v0.11.6",
+      "kind": "module",
+      "sum": "h1:GhV21SiDz/45W9AnV2R61xZMRri5NlLnl6CVF7ihZW8=",
+      "license": "MIT",
+      "source": "https://proxy.golang.org/github.com/charmbracelet/x/ansi/@v/v0.11.6.zip",
+      "files": [
+        {
+          "path": "github.com/charmbracelet/x/ansi@v0.11.6/LICENSE",
+          "origin": "LICENSE",
+          "sha256": "0baa4a5942a801d93f4050d2bc0039d8c037105fcd335230d118eec99a11782b"
+        }
+      ]
+    },
+    {
+      "path": "github.com/charmbracelet/x/cellbuf",
+      "version": "v0.0.15",
+      "kind": "module",
+      "sum": "h1:ur3pZy0o6z/R7EylET877CBxaiE1Sp1GMxoFPAIztPI=",
+      "license": "MIT",
+      "source": "https://proxy.golang.org/github.com/charmbracelet/x/cellbuf/@v/v0.0.15.zip",
+      "files": [
+        {
+          "path": "github.com/charmbracelet/x/cellbuf@v0.0.15/LICENSE",
+          "origin": "LICENSE",
+          "sha256": "0baa4a5942a801d93f4050d2bc0039d8c037105fcd335230d118eec99a11782b"
+        }
+      ]
+    },
+    {
+      "path": "github.com/charmbracelet/x/term",
+      "version": "v0.2.2",
+      "kind": "module",
+      "sum": "h1:xVRT/S2ZcKdhhOuSP4t5cLi5o+JxklsoEObBSgfgZRk=",
+      "license": "MIT",
+      "source": "https://proxy.golang.org/github.com/charmbracelet/x/term/@v/v0.2.2.zip",
+      "files": [
+        {
+          "path": "github.com/charmbracelet/x/term@v0.2.2/LICENSE",
+          "origin": "LICENSE",
+          "sha256": "0baa4a5942a801d93f4050d2bc0039d8c037105fcd335230d118eec99a11782b"
+        }
+      ]
+    },
+    {
+      "path": "github.com/clipperhouse/displaywidth",
+      "version": "v0.9.0",
+      "kind": "module",
+      "sum": "h1:Qb4KOhYwRiN3viMv1v/3cTBlz3AcAZX3+y9OLhMtAtA=",
+      "license": "MIT",
+      "source": "https://proxy.golang.org/github.com/clipperhouse/displaywidth/@v/v0.9.0.zip",
+      "files": [
+        {
+          "path": "github.com/clipperhouse/displaywidth@v0.9.0/LICENSE",
+          "origin": "LICENSE",
+          "sha256": "fcdcc889a11c39c73d36019b838af41b418eb7811af12b746ace40c3074bb96c"
+        }
+      ]
+    },
+    {
+      "path": "github.com/clipperhouse/stringish",
+      "version": "v0.1.1",
+      "kind": "module",
+      "sum": "h1:+NSqMOr3GR6k1FdRhhnXrLfztGzuG+VuFDfatpWHKCs=",
+      "license": "MIT",
+      "source": "https://proxy.golang.org/github.com/clipperhouse/stringish/@v/v0.1.1.zip",
+      "files": [
+        {
+          "path": "github.com/clipperhouse/stringish@v0.1.1/LICENSE",
+          "origin": "LICENSE",
+          "sha256": "fcdcc889a11c39c73d36019b838af41b418eb7811af12b746ace40c3074bb96c"
+        }
+      ]
+    },
+    {
+      "path": "github.com/clipperhouse/uax29/v2",
+      "version": "v2.5.0",
+      "kind": "module",
+      "sum": "h1:x7T0T4eTHDONxFJsL94uKNKPHrclyFI0lm7+w94cO8U=",
+      "license": "MIT",
+      "source": "https://proxy.golang.org/github.com/clipperhouse/uax29/v2/@v/v2.5.0.zip",
+      "files": [
+        {
+          "path": "github.com/clipperhouse/uax29/v2@v2.5.0/LICENSE",
+          "origin": "LICENSE",
+          "sha256": "07e9e3daaccc707c9b7d535ed1405a65d37919fdd42197fe55e68820e974688c"
+        }
+      ]
+    },
+    {
+      "path": "github.com/lucasb-eyer/go-colorful",
+      "version": "v1.3.0",
+      "kind": "module",
+      "sum": "h1:2/yBRLdWBZKrf7gB40FoiKfAWYQ0lqNcbuQwVHXptag=",
+      "license": "MIT",
+      "source": "https://proxy.golang.org/github.com/lucasb-eyer/go-colorful/@v/v1.3.0.zip",
+      "files": [
+        {
+          "path": "github.com/lucasb-eyer/go-colorful@v1.3.0/LICENSE",
+          "origin": "LICENSE",
+          "sha256": "1e4cf2a117516ec1b54041d68ed4f5d331878b04de3386f4790e7b5b9c04e1ec"
+        }
+      ]
+    },
+    {
+      "path": "github.com/mattn/go-isatty",
+      "version": "v0.0.20",
+      "kind": "module",
+      "sum": "h1:xfD0iDuEKnDkl03q4limB+vH+GxLEtL/jb4xVJSWWEY=",
+      "license": "MIT",
+      "source": "https://proxy.golang.org/github.com/mattn/go-isatty/@v/v0.0.20.zip",
+      "files": [
+        {
+          "path": "github.com/mattn/go-isatty@v0.0.20/LICENSE",
+          "origin": "LICENSE",
+          "sha256": "08eab1118c80885fa1fa6a6dd7303f65a379fcb3733e063d20d1bbc2c76e6fa1"
+        }
+      ]
+    },
+    {
+      "path": "github.com/mattn/go-runewidth",
+      "version": "v0.0.19",
+      "kind": "module",
+      "sum": "h1:v++JhqYnZuu5jSKrk9RbgF5v4CGUjqRfBm05byFGLdw=",
+      "license": "MIT",
+      "source": "https://proxy.golang.org/github.com/mattn/go-runewidth/@v/v0.0.19.zip",
+      "files": [
+        {
+          "path": "github.com/mattn/go-runewidth@v0.0.19/LICENSE",
+          "origin": "LICENSE",
+          "sha256": "88a2379b3ca34bf5c57127aff9dcb802bbb60ece0805cdbda65b3bd115f971d9"
+        }
+      ]
+    },
+    {
+      "path": "github.com/muesli/ansi",
+      "version": "v0.0.0-20230316100256-276c6243b2f6",
+      "kind": "module",
+      "sum": "h1:ZK8zHtRHOkbHy6Mmr5D264iyp3TiX5OmNcI5cIARiQI=",
+      "license": "MIT",
+      "source": "https://proxy.golang.org/github.com/muesli/ansi/@v/v0.0.0-20230316100256-276c6243b2f6.zip",
+      "files": [
+        {
+          "path": "github.com/muesli/ansi@v0.0.0-20230316100256-276c6243b2f6/LICENSE",
+          "origin": "LICENSE",
+          "sha256": "43f65e00e8919fa43c5f45bb2ae578b6d3ee823eb99aa14c85c9ecd06e0350b5"
+        }
+      ]
+    },
+    {
+      "path": "github.com/muesli/cancelreader",
+      "version": "v0.2.2",
+      "kind": "module",
+      "sum": "h1:3I4Kt4BQjOR54NavqnDogx/MIoWBFa0StPA8ELUXHmA=",
+      "license": "MIT",
+      "source": "https://proxy.golang.org/github.com/muesli/cancelreader/@v/v0.2.2.zip",
+      "files": [
+        {
+          "path": "github.com/muesli/cancelreader@v0.2.2/LICENSE",
+          "origin": "LICENSE",
+          "sha256": "8c139dbbc83b4fb055b4100b6b9402f7de3dd6bbca05015bdfcc4b392c8cfd5f"
+        }
+      ]
+    },
+    {
+      "path": "github.com/muesli/termenv",
+      "version": "v0.16.0",
+      "kind": "module",
+      "sum": "h1:S5AlUN9dENB57rsbnkPyfdGuWIlkmzJjbFf0Tf5FWUc=",
+      "license": "MIT",
+      "source": "https://proxy.golang.org/github.com/muesli/termenv/@v/v0.16.0.zip",
+      "files": [
+        {
+          "path": "github.com/muesli/termenv@v0.16.0/LICENSE",
+          "origin": "LICENSE",
+          "sha256": "233e8cf9a812999ccee4d3edb270b0f11ab3539658e680bcb873604915ca5038"
+        }
+      ]
+    },
+    {
+      "path": "github.com/rivo/uniseg",
+      "version": "v0.4.7",
+      "kind": "module",
+      "sum": "h1:WUdvkW8uEhrYfLC4ZzdpI2ztxP1I582+49Oc5Mq64VQ=",
+      "license": "MIT",
+      "source": "https://proxy.golang.org/github.com/rivo/uniseg/@v/v0.4.7.zip",
+      "files": [
+        {
+          "path": "github.com/rivo/uniseg@v0.4.7/LICENSE.txt",
+          "origin": "LICENSE.txt",
+          "sha256": "a59885f5f0f3b3c07cf9444db5fe399b6f0791eac82055f7b85cc65500551039"
+        }
+      ]
+    },
+    {
+      "path": "github.com/xo/terminfo",
+      "version": "v0.0.0-20220910002029-abceb7e1c41e",
+      "kind": "module",
+      "sum": "h1:JVG44RsyaB9T2KIHavMF/ppJZNG9ZpyihvCd0w101no=",
+      "license": "MIT",
+      "source": "https://proxy.golang.org/github.com/xo/terminfo/@v/v0.0.0-20220910002029-abceb7e1c41e.zip",
+      "files": [
+        {
+          "path": "github.com/xo/terminfo@v0.0.0-20220910002029-abceb7e1c41e/LICENSE",
+          "origin": "LICENSE",
+          "sha256": "1f5f51151ba96f0492ce288bd007242f924fdad9f04002e175e951644340a891"
+        }
+      ]
+    },
+    {
+      "path": "golang.org/x/sys",
+      "version": "v0.47.0",
+      "kind": "module",
+      "sum": "h1:o7XGOvZQCADBQQ4Y7VNq2dRWQR7JmOUW8Kxx4ZsNgWs=",
+      "license": "BSD-3-Clause",
+      "source": "https://proxy.golang.org/golang.org/x/sys/@v/v0.47.0.zip",
+      "files": [
+        {
+          "path": "golang.org/x/sys@v0.47.0/LICENSE",
+          "origin": "LICENSE",
+          "sha256": "911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad"
+        },
+        {
+          "path": "golang.org/x/sys@v0.47.0/PATENTS",
+          "origin": "PATENTS",
+          "sha256": "96f408bfae65bf137fc2525d3ecb030271c50c1e90799f87abf8846d8dd505cc"
+        }
+      ]
+    },
+    {
+      "path": "golang.org/x/term",
+      "version": "v0.45.0",
+      "kind": "module",
+      "sum": "h1:NwWyBmoJCbfTHpxrWoZ9C6/VxOf7ic219I8xZZFdrf0=",
+      "license": "BSD-3-Clause",
+      "source": "https://proxy.golang.org/golang.org/x/term/@v/v0.45.0.zip",
+      "files": [
+        {
+          "path": "golang.org/x/term@v0.45.0/LICENSE",
+          "origin": "LICENSE",
+          "sha256": "911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad"
+        },
+        {
+          "path": "golang.org/x/term@v0.45.0/PATENTS",
+          "origin": "PATENTS",
+          "sha256": "96f408bfae65bf137fc2525d3ecb030271c50c1e90799f87abf8846d8dd505cc"
+        }
+      ]
+    }
+  ]
+}

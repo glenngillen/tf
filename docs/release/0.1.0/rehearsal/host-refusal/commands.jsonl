@@ -1,0 +1,3 @@
+{"seq":1,"scenario":"preflight","argv":["sw_vers","-productVersion"],"exit_code":0,"stdout_file":"001-preflight.stdout","stderr_file":"001-preflight.stderr","started":"2026-11-23T03:51:22Z","finished":"2026-11-23T03:51:22Z"}
+{"seq":2,"scenario":"preflight","argv":["sw_vers","-buildVersion"],"exit_code":0,"stdout_file":"002-preflight.stdout","stderr_file":"002-preflight.stderr","started":"2026-11-23T03:51:22Z","finished":"2026-11-23T03:51:23Z"}
+{"seq":3,"scenario":"preflight","argv":["uname","-m"],"exit_code":0,"stdout_file":"003-preflight.stdout","stderr_file":"003-preflight.stderr","started":"2026-11-23T03:51:23Z","finished":"2026-11-23T03:51:23Z"}

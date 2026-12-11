@@ -1,0 +1,35 @@
+$ git rev-parse HEAD; git status --porcelain --untracked-files=no
+e721c85bfba9f8f6419239d7fd5f991df88f409f
+$ go version
+go version go1.25.5 darwin/arm64
+$ go test -count=1 ./...
+?   	tf/cmd/tf	[no test files]
+?   	tf/cmd/tf-release	[no test files]
+ok  	tf/internal/cli	0.404s
+ok  	tf/internal/config	0.617s
+ok  	tf/internal/release	1.820s
+ok  	tf/internal/terraformjson	1.041s
+ok  	tf/internal/ui	1.646s
+?   	tf/packaging/homebrew	[no test files]
+exit 0
+$ go vet ./...
+exit 0
+$ gofmt -l .
+.tmp/release/e721c85bfba9f8f6419239d7fd5f991df88f409f/predecessor/gomodcache/github.com/atotto/clipboard@v0.1.4/clipboard_darwin.go
+.tmp/release/e721c85bfba9f8f6419239d7fd5f991df88f409f/predecessor/gomodcache/github.com/atotto/clipboard@v0.1.4/clipboard_plan9.go
+.tmp/release/e721c85bfba9f8f6419239d7fd5f991df88f409f/predecessor/gomodcache/github.com/atotto/clipboard@v0.1.4/clipboard_unix.go
+.tmp/release/e721c85bfba9f8f6419239d7fd5f991df88f409f/predecessor/gomodcache/github.com/atotto/clipboard@v0.1.4/clipboard_windows.go
+.tmp/release/e721c85bfba9f8f6419239d7fd5f991df88f409f/predecessor/gomodcache/github.com/mattn/go-isatty@v0.0.20/isatty_windows.go
+.tmp/release/e721c85bfba9f8f6419239d7fd5f991df88f409f/production/gomodcache/github.com/atotto/clipboard@v0.1.4/clipboard_darwin.go
+.tmp/release/e721c85bfba9f8f6419239d7fd5f991df88f409f/production/gomodcache/github.com/atotto/clipboard@v0.1.4/clipboard_plan9.go
+.tmp/release/e721c85bfba9f8f6419239d7fd5f991df88f409f/production/gomodcache/github.com/atotto/clipboard@v0.1.4/clipboard_unix.go
+.tmp/release/e721c85bfba9f8f6419239d7fd5f991df88f409f/production/gomodcache/github.com/atotto/clipboard@v0.1.4/clipboard_windows.go
+.tmp/release/e721c85bfba9f8f6419239d7fd5f991df88f409f/production/gomodcache/github.com/mattn/go-isatty@v0.0.20/isatty_windows.go
+.tmp/repro/e721c85bfba9f8f6419239d7fd5f991df88f409f/work/gomodcache/github.com/atotto/clipboard@v0.1.4/clipboard_darwin.go
+.tmp/repro/e721c85bfba9f8f6419239d7fd5f991df88f409f/work/gomodcache/github.com/atotto/clipboard@v0.1.4/clipboard_plan9.go
+.tmp/repro/e721c85bfba9f8f6419239d7fd5f991df88f409f/work/gomodcache/github.com/atotto/clipboard@v0.1.4/clipboard_unix.go
+.tmp/repro/e721c85bfba9f8f6419239d7fd5f991df88f409f/work/gomodcache/github.com/atotto/clipboard@v0.1.4/clipboard_windows.go
+.tmp/repro/e721c85bfba9f8f6419239d7fd5f991df88f409f/work/gomodcache/github.com/mattn/go-isatty@v0.0.20/isatty_windows.go
+$ tf-release licenses verify --go <go1.25.13>
+verified 28 files for 23 components (toolchain go1.25.13)
+exit 0

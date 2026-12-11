@@ -1,0 +1,30 @@
+$ tf-release formula --manifest dist/release/e721c85bfba9f8f6419239d7fd5f991df88f409f/production/manifest.json --variant production --out docs/release/0.1.0/Formula/tf.rb
+docs/release/0.1.0/Formula/tf.rb sha256 c46e1201c7d06c3da04430461a52b3fb97c1ab2c2a5e2a9e841cbf3fde97443f
+exit 0
+$ tf-release formula ... --variant rehearsal --url file://$PWD/dist/release/e721c85bfba9f8f6419239d7fd5f991df88f409f/production/tf_0.1.0_darwin_arm64.tar.gz --out docs/release/0.1.0/rehearsal/tf-0.1.0-rehearsal.rb
+docs/release/0.1.0/rehearsal/tf-0.1.0-rehearsal.rb sha256 9dfa6f6f50d5d3deb386838a9b02956c427237e54715ffe08485eeff659d9788
+exit 0
+docs/release/0.1.0/rehearsal/tf-0.0.0-rehearsal-predecessor.rb sha256 d3867e9a3659d0f9c29bd179aebaad5f66cda3893cf2bda2632a0724887e2949
+exit 0
+$ tf-release verify-formula (production)
+docs/release/0.1.0/Formula/tf.rb matches manifest docs/release/0.1.0/manifest-production.json (production 0.1.0, archive 5308b4fe31aad3dec28655e7c5dccbda6d78db52b8e4cb97717cac98242c8de8)
+exit 0
+$ tf-release verify-formula (rehearsal formula checked as production; must fail)
+tf-release: formula url file://$PWD/dist/release/e721c85bfba9f8f6419239d7fd5f991df88f409f/production/tf_0.1.0_darwin_arm64.tar.gz differs from release asset https://github.com/glenngillen/tf/releases/download/v0.1.0/tf_0.1.0_darwin_arm64.tar.gz
+production formula is not labelled as the owned-tap formula
+exit 1
+$ tf-release formula --manifest predecessor --variant production (must fail)
+tf-release: only the production artifact may have a production formula
+exit 1
+$ ruby -c docs/release/0.1.0/Formula/tf.rb
+Syntax OK
+$ ruby -c docs/release/0.1.0/rehearsal/tf-0.0.0-rehearsal-predecessor.rb
+Syntax OK
+$ ruby -c docs/release/0.1.0/rehearsal/tf-0.1.0-rehearsal.rb
+Syntax OK
+$ shasum -a 256 formulas
+c46e1201c7d06c3da04430461a52b3fb97c1ab2c2a5e2a9e841cbf3fde97443f  docs/release/0.1.0/Formula/tf.rb
+d3867e9a3659d0f9c29bd179aebaad5f66cda3893cf2bda2632a0724887e2949  docs/release/0.1.0/rehearsal/tf-0.0.0-rehearsal-predecessor.rb
+9dfa6f6f50d5d3deb386838a9b02956c427237e54715ffe08485eeff659d9788  docs/release/0.1.0/rehearsal/tf-0.1.0-rehearsal.rb
+f5810dcb15976bc312c94568ffc429a04c48544129e71155db55a6b37c5fb133  docs/release/0.1.0/manifest-production.json
+df93e373fb4a1f4093049743df13eb6765d4fc2f217a60f5ed6535ec8d393ebe  docs/release/0.1.0/manifest-synthetic-predecessor.json

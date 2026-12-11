@@ -152,21 +152,50 @@ UI rather than guessing or dropping it.
 
 ## Engine compatibility
 
-The compatibility suite tests minimum and current baselines: Terraform 1.5.7
-and 1.15.8, plus OpenTofu 1.6.3 and 1.12.5. Releases between those baselines
-are supported. Newer releases are expected to work because unknown commands,
-flags, and JSON fields pass through without classification, but have not yet
-been certified by the suite.
+`tf` does not include Terraform or OpenTofu. Install an engine separately; `tf`
+runs `terraform` by default, or the engine selected with `TF_ENGINE` or a
+leading `--engine=...` option. A missing engine is reported as an error, never
+downloaded automatically.
 
-Run the same saved-plan and apply fixture against both engines locally:
+The repository's compatibility workflow is configured to run a raw-mode
+(`--ui=raw`) saved-plan fixture on Linux (`ubuntu-latest`) against four
+baselines: Terraform 1.5.7 and 1.15.8, plus OpenTofu 1.6.3 and 1.12.5. These
+are coverage inputs, not certification:
+
+- Only those four endpoints are configured; releases between and after them are
+  not individually tested. Unknown commands, flags and JSON fields pass through
+  without classification, which is why other releases are expected to work.
+- Linux workflow results do not establish macOS or Apple Silicon behavior.
+- The fixture exercises raw mode; enhanced plan review and apply are not covered.
+- Results count only when a run is actually executed and recorded. The 0.1.0
+  release record in [docs/release/](docs/release/) lists which checks have run.
+
+Run the same fixture locally against both engines (this invokes the engines'
+`init`, `plan` and `apply` against a local fixture):
 
 ```sh
 make compatibility
 ```
+
+## Releases
+
+The first release, `0.1.0`, is being prepared for Apple Silicon Macs running
+macOS 27.0 or later through the project's own Homebrew tap. It is **not yet
+published**; until it is, install from source as described above. The intended
+command, once published, is:
+
+```sh
+brew install glenngillen/tap/tf
+```
+
+Release preparation, verification status and known limitations are recorded in
+[docs/release/RUNBOOK.md](docs/release/RUNBOOK.md) and
+[docs/release/readiness-0.1.0.md](docs/release/readiness-0.1.0.md).
 
 Terraform is a trademark of HashiCorp, Inc. and/or IBM. This project is
 independent and is not affiliated with or endorsed by HashiCorp or IBM.
 
 ## License
 
-GPL-3.0-only. See [LICENSE](LICENSE).
+GPL-3.0-only. See [LICENSE](LICENSE). Licenses for the third-party code linked
+into the `tf` binary are in [third_party/](third_party/NOTICES.md).
