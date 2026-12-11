@@ -44,10 +44,10 @@ jobs:
           # The release target: macOS on Apple Silicon.
           - engine: terraform
             version: 1.15.8
-            os: macos-14
+            os: macos-latest
           - engine: tofu
             version: 1.12.5
-            os: macos-14
+            os: macos-latest
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-go@v6
