@@ -1,6 +1,0 @@
-archive   $PWD/.tmp/repro/e721c85bfba9f8f6419239d7fd5f991df88f409f/production/tf_0.1.0_darwin_arm64.tar.gz
-sha256    5308b4fe31aad3dec28655e7c5dccbda6d78db52b8e4cb97717cac98242c8de8
-size      1473737
-binary    4be0314452ef726348da39457239de13878c03311b3a96e8a451f0e4bc4a5745 (3816674 bytes)
-min macOS (binary) 12.0.0; supported floor 27.0
-manifest  $PWD/.tmp/repro/e721c85bfba9f8f6419239d7fd5f991df88f409f/production/manifest.json

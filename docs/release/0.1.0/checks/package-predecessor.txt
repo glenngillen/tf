@@ -1,6 +1,0 @@
-archive   $PWD/dist/release/e721c85bfba9f8f6419239d7fd5f991df88f409f/predecessor/tf_0.0.0-rehearsal_darwin_arm64.tar.gz
-sha256    a566a58e58aa7cea449726d875e72b1788e14b63fb99222a798349b7e292b94d
-size      1473860
-binary    4be0314452ef726348da39457239de13878c03311b3a96e8a451f0e4bc4a5745 (3816674 bytes)
-min macOS (binary) 12.0.0; supported floor 27.0
-manifest  $PWD/dist/release/e721c85bfba9f8f6419239d7fd5f991df88f409f/predecessor/manifest.json
