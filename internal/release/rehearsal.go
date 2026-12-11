@@ -537,7 +537,7 @@ func (h *rehearsal) platformGuards() error {
 	h.check("formula-version", f.Versions.Stable == h.prod.Identity.Version, "stable version %q", f.Versions.Stable)
 	h.check("formula-license", f.License == ProjectLicenseSPDX, "license %q", f.License)
 	h.check("arch-guard", reqs["arch"] == "arm64", "arch requirement %q", reqs["arch"])
-	h.check("macos-guard", reqs["macos"] == "27", "macOS requirement >= %q", reqs["macos"])
+	h.check("macos-guard", reqs["macos"] == strings.TrimSuffix(SupportedMinMacOS, ".0"), "macOS requirement >= %q", reqs["macos"])
 	_, maxOK := reqs["maximum_macos"]
 	h.check("no-maximum", !maxOK, "no maximum macOS requirement")
 	return nil

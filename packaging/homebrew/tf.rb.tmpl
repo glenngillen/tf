@@ -14,7 +14,7 @@ class Tf < Formula
   license "GPL-3.0-only"
 
   # Apple Silicon only, macOS {{.MinMacOS}} or later. MacOSRequirement is never
-  # satisfied on Linux, and :{{.MacOSSymbol}} is Homebrew's name for macOS 27.
+  # satisfied on Linux, and :{{.MacOSSymbol}} is Homebrew's name for macOS 14.
   depends_on arch: :arm64
   depends_on macos: :{{.MacOSSymbol}}
 

@@ -28,7 +28,7 @@ commands:
   package           build, verify and archive one artifact from a pinned commit
   formula           render a Homebrew formula from a release manifest
   verify-formula    check a formula file against a release manifest
-  rehearse          run the isolated Homebrew install/upgrade rehearsal (macOS 27+ arm64)
+  rehearse          run the isolated Homebrew install/upgrade rehearsal (macOS 14+ arm64)
 `
 
 func main() {

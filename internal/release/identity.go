@@ -4,7 +4,8 @@ package release
 
 import "fmt"
 
-// Approved release identity (specs/requirements-handoff.md).
+// Approved release identity (specs/requirements-handoff.md; macOS 14 floor
+// approved by the owner on 2026-12-11, superseding the earlier macOS 27 floor).
 const (
 	Product              = "tf"
 	SourceRepository     = "glenngillen/tf"
@@ -13,8 +14,8 @@ const (
 	FormulaName          = "tf"
 	ReleaseVersion       = "0.1.0"
 	PredecessorVersion   = "0.0.0-rehearsal"
-	SupportedMinMacOS    = "27.0"
-	HomebrewMacOSSymbol  = "golden_gate" // Homebrew MacOSVersion::RELEASES maps this to "27".
+	SupportedMinMacOS    = "14.0"
+	HomebrewMacOSSymbol  = "sonoma" // Homebrew MacOSVersion::RELEASES maps this to "14".
 	ProjectLicenseSPDX   = "GPL-3.0-only"
 	ProjectLicenseSHA256 = "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986"
 	TargetGOOS           = "darwin"

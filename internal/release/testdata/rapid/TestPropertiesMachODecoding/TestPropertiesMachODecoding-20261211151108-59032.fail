@@ -1,0 +1,23 @@
+# 2026/12/11 15:11:08.485555 [TestPropertiesMachODecoding] [rapid] draw major: 14
+# 2026/12/11 15:11:08.485557 [TestPropertiesMachODecoding] [rapid] draw minor: 0
+# 2026/12/11 15:11:08.485558 [TestPropertiesMachODecoding] [rapid] draw patch: 1
+# 2026/12/11 15:11:08.485558 [TestPropertiesMachODecoding] [rapid] draw cpu: macho.CpuArm64
+# 2026/12/11 15:11:08.485560 [TestPropertiesMachODecoding] [rapid] draw executable: true
+# 2026/12/11 15:11:08.485560 [TestPropertiesMachODecoding] [rapid] draw platform: 0x1
+# 2026/12/11 15:11:08.485561 [TestPropertiesMachODecoding] policy: {Fat:false CPU:arm64 FileType:Exec Platform:macOS MinOS:14.0.1 SDK:26.0.0 LoadCmd:LC_BUILD_VERSION}
+# 
+v0.4.8#6302645500558789245
+0x0
+0x9867f1f40f739
+0xd
+0x0
+0x0
+0x0
+0x0
+0x0
+0x1
+0x0
+0x0
+0x1
+0x0
+0x0

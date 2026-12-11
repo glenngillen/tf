@@ -104,8 +104,8 @@ func (b *fakeBrew) brew(args []string) Result {
 		if strings.Contains(string(text), "depends_on arch: :arm64") {
 			reqs = append(reqs, map[string]any{"name": "arch", "version": "arm64"})
 		}
-		if strings.Contains(string(text), "depends_on macos: :golden_gate") {
-			reqs = append(reqs, map[string]any{"name": "macos", "version": "27"})
+		if strings.Contains(string(text), "depends_on macos: :sonoma") {
+			reqs = append(reqs, map[string]any{"name": "macos", "version": "14"})
 		}
 		out, _ := json.Marshal(map[string]any{"formulae": []any{map[string]any{"versions": map[string]any{"stable": f["version"][0]}, "license": f["license"][0], "requirements": reqs}}})
 		return Result{Stdout: out}
@@ -269,7 +269,7 @@ func TestRehearsalPassesOnlyWhenEveryScenarioPasses(t *testing.T) {
 
 func TestRehearsalRefusesUnsupportedHostsAndUnsafeHomebrew(t *testing.T) {
 	cases := map[string]func(f *rehearsalFixture){
-		"old macOS":     func(f *rehearsalFixture) { f.brew.osVersion = "26.6.2" },
+		"old macOS":     func(f *rehearsalFixture) { f.brew.osVersion = "13.7.1" },
 		"intel":         func(f *rehearsalFixture) { f.brew.arch = "x86_64" },
 		"standard brew": func(f *rehearsalFixture) { f.cfg.Brew = "/opt/homebrew/bin/brew" },
 		"prefix outside repo": func(f *rehearsalFixture) {

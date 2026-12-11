@@ -32,7 +32,7 @@ func TestRenderProductionFormula(t *testing.T) {
 	for _, want := range []string{
 		`url "https://github.com/glenngillen/tf/releases/download/v0.1.0/tf_0.1.0_darwin_arm64.tar.gz"`,
 		`version "0.1.0"`, `sha256 "` + m.Archive.SHA256 + `"`, `license "GPL-3.0-only"`,
-		"depends_on arch: :arm64", "depends_on macos: :golden_gate", "does not install Terraform or OpenTofu",
+		"depends_on arch: :arm64", "depends_on macos: :sonoma", "does not install Terraform or OpenTofu",
 		fixtureRevision,
 	} {
 		if !strings.Contains(text, want) {
@@ -79,7 +79,7 @@ func TestVerifyFormulaDetectsMismatchAndRelaxedGuards(t *testing.T) {
 		"formula version":      func(s string) string { return strings.Replace(s, `version "0.1.0"`, `version "0.1.1"`, 1) },
 		"differs from release": func(s string) string { return strings.Replace(s, "/v0.1.0/", "/v0.0.9/", 1) },
 		"arch: :arm64":         func(s string) string { return strings.Replace(s, "  depends_on arch: :arm64\n", "", 1) },
-		"macos: :golden_gate":  func(s string) string { return strings.Replace(s, ":golden_gate\n", ":tahoe\n", 1) },
+		"macos: :sonoma":       func(s string) string { return strings.Replace(s, ":sonoma\n", ":ventura\n", 1) },
 		"bundle or select": func(s string) string {
 			return strings.Replace(s, "  def install", "  depends_on \"terraform\"\n\n  def install", 1)
 		},

@@ -9,7 +9,7 @@ func TestProductionIdentity(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if id.Version != "0.1.0" || id.Tag != "v0.1.0" || id.Archive != "tf_0.1.0_darwin_arm64.tar.gz" || id.MinMacOS != "27.0" {
+	if id.Version != "0.1.0" || id.Tag != "v0.1.0" || id.Archive != "tf_0.1.0_darwin_arm64.tar.gz" || id.MinMacOS != "14.0" {
 		t.Fatalf("unexpected identity %+v", id)
 	}
 	if id.ReleaseURL != "https://github.com/glenngillen/tf/releases/download/v0.1.0/tf_0.1.0_darwin_arm64.tar.gz" {

@@ -39,7 +39,7 @@ func TestInspectMachOAcceptsLowerMinimum(t *testing.T) {
 		t.Fatal(err)
 	}
 	if !info.MinOSBelowFloor(SupportedMinMacOS) {
-		t.Fatal("12.0 should be recorded as below the 27.0 floor")
+		t.Fatal("12.0 should be recorded as below the 14.0 floor")
 	}
 }
 

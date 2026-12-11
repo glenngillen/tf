@@ -21,8 +21,12 @@ import (
 	"time"
 )
 
-// BuildFlags are the fixed release build flags.
-var BuildFlags = []string{"-trimpath", "-buildvcs=false", "-ldflags=-s -w -buildid="}
+// BuildFlags returns the fixed release build flags. The version and source
+// revision are stamped into the binary so `tf --tf-version` reports the same
+// identity as the release artifact.
+func BuildFlags(version, revision string) []string {
+	return []string{"-trimpath", "-buildvcs=false", fmt.Sprintf("-ldflags=-s -w -buildid= -X tf/internal/cli.version=%s -X tf/internal/cli.commit=%s", version, revision)}
+}
 
 // PackageOptions configures one nonpublishing package run.
 type PackageOptions struct {
@@ -270,7 +274,7 @@ func Package(ctx context.Context, r Runner, o PackageOptions) (PackageResult, er
 
 	// Build.
 	binPath := filepath.Join(o.WorkDir, "build", "tf")
-	buildArgs := append(append([]string{"build"}, BuildFlags...), "-o", binPath, "./cmd/tf")
+	buildArgs := append(append([]string{"build"}, BuildFlags(id.Version, o.Revision)...), "-o", binPath, "./cmd/tf")
 	res = r.Run(ctx, Command{Name: o.GoBin, Args: buildArgs, Dir: src, Env: env})
 	_ = os.WriteFile(filepath.Join(o.WorkDir, "build-output.txt"), append(res.Stdout, res.Stderr...), 0o644)
 	if !res.OK() {

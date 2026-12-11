@@ -129,7 +129,7 @@ func TestPropertiesMachODecoding(t *testing.T) {
 		if got.MinOS != want || got.CPU != cpuName(cpu) {
 			t.Fatalf("decode: %+v, want %s", got, want)
 		}
-		allowed := cpu == macho.CpuArm64 && executable && platform == platformMacOS && (major < 27 || major == 27 && minor == 0 && patch == 0)
+		allowed := cpu == macho.CpuArm64 && executable && platform == platformMacOS && (major < 14 || major == 14 && minor == 0 && patch == 0)
 		if (CheckMachO(got, SupportedMinMacOS) == nil) != allowed {
 			t.Fatalf("policy: %+v", got)
 		}
