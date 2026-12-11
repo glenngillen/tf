@@ -1,8 +1,6 @@
 # tf 0.1.0 readiness record
 
-**Status: published 2026-12-11.** Every required check below passed except the
-real `brew install` from the published tap on a user's Mac, which is listed as
-pending.
+**Status: published and verified 2026-12-11.** Every required check below passed.
 
 | Track | Status | Evidence |
 |---|---|---|
@@ -10,7 +8,7 @@ pending.
 | Engine compatibility (CI, Linux + macOS Apple Silicon) | Passed | [Engine compatibility](#engine-compatibility) |
 | Publication (public source, tag, release, tap, website) | Done | [Publication](#publication) |
 | Anonymous download and digest check | Passed | [Publication](#publication) |
-| `brew install glenngillen/tap/tf` on a supported Mac | **Pending** | Needs a user with write access to `/opt/homebrew`; the release host's agent account has none. Commands are in [RUNBOOK.md section 9](RUNBOOK.md#9-published-route-verification-after-publication). |
+| `brew install glenngillen/tap/tf` on a supported Mac | Passed | Owner's Mac (macOS 26.6.2 arm64, `/opt/homebrew`): `bin/tf` links to `Cellar/tf/0.1.0/bin/tf`; binary SHA-256 `03faccd1...eb95` and LICENSE `3972dc97...6986` match the release; `tf --tf-version` prints `tf 0.1.0 (9f0e8a514bb8) darwin/arm64`. |
 
 ## Decisions (owner, 2026-12-11)
 
