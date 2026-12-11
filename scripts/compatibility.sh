@@ -71,15 +71,18 @@ expect_fail() {
   fi
 }
 
+echo "check: tf-version"
 "$tf_binary" --tf-version | grep -q '^tf '
 TF_ENGINE=tf-compat-missing-engine "$tf_binary" --tf-version >/dev/null
 
+echo "check: enhanced no-change plan"
 run_enhanced plan -input=false -lock=false -detailed-exitcode >enhanced-no-change.txt
 if grep -q 'not-a-real-secret' enhanced-no-change.txt; then
   echo "sensitive output leaked in enhanced no-change plan" >&2
   exit 1
 fi
 
+echo "check: enhanced plan exit code 2"
 status=0
 run_enhanced plan -input=false -lock=false -replace=terraform_data.example -detailed-exitcode >enhanced-plan.txt || status=$?
 if [ "$status" -ne 2 ]; then
@@ -96,16 +99,18 @@ if ls "${TMPDIR:-/tmp}"/tf-plan-* >/dev/null 2>&1; then
   exit 1
 fi
 
+echo "check: subcommand detection"
 # A value named like a subcommand must not trigger enhanced planning.
-run_enhanced state list plan >state-list.txt || true
+run_enhanced state list plan >state-list.txt 2>&1 || true
 if grep -q 'Planned changes' state-list.txt; then
   echo "argument value 'plan' was treated as the plan subcommand" >&2
   exit 1
 fi
 
+echo "check: unapproved apply"
 # Without approval a non-interactive enhanced apply must not change anything.
 resource_id() {
-  run_tf state show -no-color terraform_data.example | sed -n 's/^ *id *= *"\(.*\)"$/\1/p'
+  run_tf output -raw fixture_id
 }
 before=$(resource_id)
 [ -n "$before" ]
@@ -115,6 +120,7 @@ if [ "$(resource_id)" != "$before" ]; then
   exit 1
 fi
 
+echo "check: approved apply with trailing -var-file"
 # A trailing option value (-var-file FILE) is not a saved plan.
 : >extra.tfvars
 run_enhanced apply -input=false -lock=false -auto-approve -replace=terraform_data.example -var-file extra.tfvars >enhanced-apply.txt
@@ -125,6 +131,7 @@ if [ "$(resource_id)" = "$before" ]; then
   exit 1
 fi
 
+echo "check: missing saved plan"
 # An explicitly supplied plan that does not exist fails without re-planning.
 expect_fail run_enhanced apply -input=false missing.tfplan >missing-plan.txt 2>&1
 grep -q 'inspect saved plan missing.tfplan' missing-plan.txt
@@ -133,10 +140,12 @@ if grep -q 'Apply complete' missing-plan.txt; then
   exit 1
 fi
 
+echo "check: unknown flag fallback"
 # Unclassified apply flags fall back to the native engine UI.
 expect_fail run_enhanced apply -tf-compat-unknown-flag >unknown-flag.txt 2>&1
 grep -q 'not yet classified for enhanced apply' unknown-flag.txt
 
+echo "check: failure diagnostics"
 # Failure diagnostics reach the user.
 printf 'resource "terraform_data" "broken" {\n  input = var.undefined\n}\n' >broken.tf
 expect_fail run_enhanced plan -input=false -lock=false >broken-plan.txt 2>&1

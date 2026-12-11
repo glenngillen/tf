@@ -14,3 +14,7 @@ output "fixture_secret" {
   value     = "not-a-real-secret"
   sensitive = true
 }
+
+output "fixture_id" {
+  value = terraform_data.example.id
+}
