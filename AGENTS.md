@@ -16,5 +16,5 @@
   separately. Its worktree-local module cache under `.tmp/release/` is
   read-only (Go module cache permissions); `chmod -R u+w` before removing it.
 - `scripts/compatibility.sh` / `make compatibility` run engine init/plan/apply:
-  never run them autonomously. Do not run the candidate binary on hosts below
-  macOS 27 as target evidence; `tf-release rehearse` refuses such hosts.
+  never run them autonomously; CI runs them on every push. Do not run the candidate binary on hosts below
+  macOS 14 as target evidence; `tf-release rehearse` refuses such hosts.
