@@ -3,8 +3,10 @@
 package cli
 
 import (
+	"bytes"
 	"context"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"strings"
@@ -54,25 +56,43 @@ func readSavedPlan(ctx context.Context, engine string, originalArgs []string, co
 	}
 	args := append([]string(nil), originalArgs[:commandIndex]...)
 	args = append(args, "show", "-json", planPath)
-	cmd := exec.CommandContext(ctx, path, args...)
-	cmd.Env = os.Environ()
+	cmd := engineCommand(ctx, path, args...)
+	var engineStderr bytes.Buffer
+	cmd.Stderr = &engineStderr
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {
 		return terraformjson.Plan{}, fmt.Errorf("read saved plan: %w", err)
 	}
-	if err := cmd.Start(); err != nil {
-		return terraformjson.Plan{}, fmt.Errorf("inspect saved plan: %w", err)
+	if err := startEngine(cmd); err != nil {
+		return terraformjson.Plan{}, fmt.Errorf("inspect saved plan %s: %w", planPath, err)
 	}
 	plan, decodeErr := terraformjson.ReadPlan(stdout)
-	waitErr := cmd.Wait()
 	if decodeErr != nil {
-		return terraformjson.Plan{}, decodeErr
+		// Drain so the engine is not blocked writing to a full pipe.
+		_, _ = io.Copy(io.Discard, stdout)
 	}
+	waitErr := waitEngine(cmd)
+	// The engine's own explanation takes priority over the JSON decode
+	// failure that its missing output inevitably causes.
 	if waitErr != nil {
-		return terraformjson.Plan{}, fmt.Errorf("inspect saved plan: %w", waitErr)
+		message := fmt.Sprintf("inspect saved plan %s: %s show exited with status %d", planPath, engine, commandExitCode(waitErr))
+		if detail := strings.TrimSpace(engineStderr.String()); detail != "" {
+			message += "\n" + detail
+		}
+		return terraformjson.Plan{}, &inspectError{message: message, code: commandExitCode(waitErr)}
+	}
+	if decodeErr != nil {
+		return terraformjson.Plan{}, fmt.Errorf("inspect saved plan %s: %w", planPath, decodeErr)
 	}
 	return plan, nil
 }
+
+type inspectError struct {
+	message string
+	code    int
+}
+
+func (e *inspectError) Error() string { return e.message }
 
 func insertArgs(args []string, index int, values ...string) []string {
 	result := make([]string, 0, len(args)+len(values))

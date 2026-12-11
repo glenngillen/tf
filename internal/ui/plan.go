@@ -210,7 +210,7 @@ func (m *PlanModel) ready(msg PlanReadyMsg) {
 	var changes []terraformjson.Change
 	for _, detail := range msg.Plan.ResourceChanges {
 		action := detail.Operation()
-		if action == "no-op" || action == "unknown" {
+		if action == "no-op" || (action == "unknown" && len(detail.Change.Actions) == 0) {
 			continue
 		}
 		m.details[detail.Address] = detail
@@ -563,6 +563,9 @@ func (m PlanModel) finalView() string {
 					body.WriteString(m.theme.Muted.Render(fmt.Sprintf("  ·  %d create  ·  %d update  ·  %d replace  ·  %d destroy", counts["create"], counts["update"], counts["replace"], counts["delete"])))
 					if special := counts["move"] + counts["import"] + counts["forget"]; special > 0 {
 						body.WriteString(m.theme.Muted.Render(fmt.Sprintf("  ·  %d move  ·  %d import  ·  %d forget", counts["move"], counts["import"], counts["forget"])))
+					}
+					if counts["unknown"] > 0 {
+						body.WriteString(m.theme.Replace.Render(fmt.Sprintf("  ·  %d unfamiliar", counts["unknown"])))
 					}
 					body.WriteString("\n   ")
 					body.WriteString(m.renderChangeLegend(m.changes))
@@ -1040,8 +1043,11 @@ func (m PlanModel) renderChangeLegend(changes []terraformjson.Change) string {
 }
 
 func actionLabel(action string) string {
-	if action == "delete" {
+	switch action {
+	case "delete":
 		return "destroy"
+	case "unknown":
+		return "unfamiliar"
 	}
 	return action
 }
@@ -1134,6 +1140,8 @@ func (m PlanModel) changeAppearance(action string) (string, lipgloss.Style) {
 		icon, style = m.icons.Create, m.theme.Create
 	case "move":
 		icon, style = m.icons.Update, m.theme.Update
+	case "unknown":
+		icon, style = m.icons.Warning, m.theme.Replace
 	}
 	return icon, style
 }

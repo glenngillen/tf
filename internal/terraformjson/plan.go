@@ -141,7 +141,13 @@ func (change ResourceChange) Action() string {
 	return "unknown"
 }
 
+// Operation is the label shown for a change. Import and move labels are only
+// used when the underlying action is non-destructive, so a moved or imported
+// resource that will be destroyed or replaced is never hidden behind them.
 func (change ResourceChange) Operation() string {
+	if action := change.Action(); action == "replace" || action == "delete" || action == "unknown" {
+		return action
+	}
 	if change.Change.Importing != nil {
 		return "import"
 	}

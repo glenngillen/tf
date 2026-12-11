@@ -47,6 +47,8 @@ type ApplyModel struct {
 	cursor      int
 	detail      bool
 	nextOrder   int
+	interrupt   func()
+	interrupts  int
 }
 
 func NewApplyModel(iconMode string, plan terraformjson.Plan) ApplyModel {
@@ -73,6 +75,11 @@ func NewApplyModel(iconMode string, plan terraformjson.Plan) ApplyModel {
 
 func (m *ApplyModel) ConfigureInteractive(interactive bool) { m.interactive = interactive }
 
+// ConfigureInterrupt sets how a Ctrl+C key press during an active apply is
+// forwarded to the engine. Every press is forwarded; the engine decides how to
+// handle first and repeated interrupts.
+func (m *ApplyModel) ConfigureInterrupt(interrupt func()) { m.interrupt = interrupt }
+
 func (m ApplyModel) Init() tea.Cmd { return m.spinner.Tick }
 
 func (m ApplyModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
@@ -92,11 +99,16 @@ func (m ApplyModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case ApplyFinishedMsg:
 		m.done, m.err, m.exitCode = true, msg.Err, msg.ExitCode
 		m.duration = time.Since(m.started)
-		if m.interactive && m.err != nil {
+		if m.interactive && m.err != nil && m.interrupts == 0 {
 			return m, nil
 		}
 		return m, tea.Quit
 	case tea.KeyMsg:
+		if !m.done && msg.String() == "ctrl+c" && m.interrupt != nil {
+			m.interrupts++
+			interrupt := m.interrupt
+			return m, func() tea.Msg { interrupt(); return nil }
+		}
 		if !m.done || m.err == nil || !m.interactive {
 			return m, nil
 		}
@@ -196,6 +208,12 @@ func (m ApplyModel) View() string {
 	if counts["failed"] > 0 {
 		body.WriteString(m.theme.Failure.Render(fmt.Sprintf("  ·  %d failed", counts["failed"])))
 	}
+	if !m.done && m.interrupts > 0 {
+		body.WriteString("\n\n ")
+		body.WriteString(m.theme.Replace.Render(fmt.Sprintf("%s Interrupt sent to the engine; waiting for it to stop safely", m.icons.Warning)))
+		body.WriteString("\n   ")
+		body.WriteString(m.theme.Muted.Render("Ctrl+C again sends another interrupt; the engine decides how to respond"))
+	}
 
 	if m.detail {
 		m.renderFailureDetail(&body)
@@ -253,9 +271,20 @@ func (m ApplyModel) View() string {
 			}
 		}
 	}
-	if m.done && counts["failed"] == 0 {
+	if m.done && m.err == nil {
 		body.WriteString("\n\n ")
 		body.WriteString(m.theme.Success.Render(fmt.Sprintf("%s %s completed successfully", m.icons.Success, plural(counts["complete"], "resource"))))
+	} else if m.done {
+		body.WriteString("\n\n ")
+		summary := "Apply failed"
+		if m.exitCode > 0 {
+			summary = fmt.Sprintf("Apply failed: engine exited with status %d", m.exitCode)
+		}
+		if m.interrupts > 0 {
+			summary = fmt.Sprintf("Apply interrupted: engine exited with status %d", m.exitCode)
+		}
+		body.WriteString(m.theme.Failure.Render(m.icons.Failure + " " + summary))
+		body.WriteString(m.theme.Muted.Render(fmt.Sprintf("  ·  %d completed before stopping", counts["complete"])))
 	}
 	if m.done {
 		renderOutputs(&body, m.outputs, m.theme, m.width)

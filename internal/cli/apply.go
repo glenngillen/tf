@@ -8,9 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"os"
 	"os/exec"
-	"path/filepath"
 	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -55,35 +53,36 @@ func enhancedApply(ctx context.Context, opts options, args []string, applyIndex 
 	return enhancedPlan(ctx, opts, filtered, applyIndex, stdin, stdout, stderr, true, autoApprove)
 }
 
+// savedPlanArgument returns the saved-plan operand given to apply, if any.
+// Option values (e.g. the file after -var-file) are never mistaken for a plan,
+// and an operand is returned even if the file is missing so that apply fails
+// clearly instead of silently generating a substitute plan.
 func savedPlanArgument(args []string, commandIndex int) string {
-	if len(args) <= commandIndex+1 {
-		return ""
-	}
-	candidate := args[len(args)-1]
-	if strings.HasPrefix(candidate, "-") {
-		return ""
-	}
-	statPath := candidate
-	if !filepath.IsAbs(statPath) {
-		for _, global := range args[:commandIndex] {
-			if strings.HasPrefix(global, "-chdir=") {
-				statPath = filepath.Join(strings.TrimPrefix(global, "-chdir="), statPath)
-				break
+	operand := ""
+	for index := commandIndex + 1; index < len(args); index++ {
+		arg := args[index]
+		if arg == "--" {
+			if index+1 < len(args) {
+				operand = args[index+1]
 			}
+			break
 		}
+		if strings.HasPrefix(arg, "-") {
+			if applyFlagsWithValues[arg] {
+				index++
+			}
+			continue
+		}
+		operand = arg
 	}
-	info, err := os.Stat(statPath)
-	if err != nil || info.IsDir() {
-		return ""
-	}
-	return candidate
+	return operand
 }
 
 func reviewExistingPlan(opts options, plan terraformjson.Plan, stdin io.Reader, stdout io.Writer) (string, error) {
 	model := tfui.NewPlanModel(opts.icons, opts.icons == "nerd" && !opts.iconsVerified)
 	model.ConfigureReview(interactiveIO(stdin, stdout), true)
 	model.LoadPlan(plan)
-	program := tea.NewProgram(model, tea.WithOutput(stdout), tea.WithInput(stdin))
+	program := tea.NewProgram(model, programOptions(stdout, stdin)...)
 	finalModel, err := program.Run()
 	if err != nil {
 		return "", fmt.Errorf("review saved plan: %w", err)
@@ -108,34 +107,38 @@ func enhancedApplySavedPlan(ctx context.Context, opts options, originalArgs []st
 	args = append(args, "apply", "-json")
 	args = append(args, applyExecutionArgs(originalArgs, commandIndex)...)
 	args = append(args, planPath)
-	cmd := exec.CommandContext(ctx, path, args...)
-	cmd.Env = os.Environ()
+	cmd := engineCommand(ctx, path, args...)
 	var engineStderr bytes.Buffer
 	cmd.Stderr = &engineStderr
 	stream, err := cmd.StdoutPipe()
 	if err != nil {
 		return fmt.Errorf("read %s apply output: %w", opts.engine, err)
 	}
-	if err := cmd.Start(); err != nil {
+	if err := startEngine(cmd); err != nil {
 		return fmt.Errorf("start %s apply: %w", opts.engine, err)
 	}
 
 	model := tfui.NewApplyModel(opts.icons, plan)
 	interactive := interactiveIO(stdin, stdout)
 	model.ConfigureInteractive(interactive)
-	programOptions := []tea.ProgramOption{tea.WithOutput(stdout), tea.WithInput(nil)}
+	// In raw terminal mode Ctrl+C arrives as a key press; each one is
+	// forwarded to the engine, which decides how to shut down.
+	model.ConfigureInterrupt(func() { interruptEngine(cmd) })
+	var programInput io.Reader
 	if interactive {
 		_, _ = io.WriteString(stdout, "\x1b[2J\x1b[H")
-		programOptions = []tea.ProgramOption{tea.WithOutput(stdout), tea.WithInput(stdin)}
+		programInput = stdin
 	}
-	program := tea.NewProgram(model, programOptions...)
+	program := tea.NewProgram(model, programOptions(stdout, programInput)...)
+	stopQuit := quitOnCancel(ctx, program)
+	defer stopQuit()
 	result := make(chan error, 1)
 	go func() {
 		decodeErr := terraformjson.Decode(stream, func(event terraformjson.Event) error {
 			program.Send(tfui.EngineEventMsg(event))
 			return nil
 		})
-		waitErr := cmd.Wait()
+		waitErr := waitEngine(cmd)
 		if decodeErr != nil && waitErr == nil {
 			waitErr = decodeErr
 		}
@@ -143,6 +146,7 @@ func enhancedApplySavedPlan(ctx context.Context, opts options, originalArgs []st
 		result <- waitErr
 	}()
 	if _, err := program.Run(); err != nil {
+		<-result
 		return fmt.Errorf("render apply: %w", err)
 	}
 	runErr := <-result
@@ -154,19 +158,24 @@ func enhancedApplySavedPlan(ctx context.Context, opts options, originalArgs []st
 	}
 	var exitErr *exec.ExitError
 	if errors.As(runErr, &exitErr) {
-		return &ExitError{Code: exitErr.ExitCode()}
+		return &ExitError{Code: commandExitCode(runErr)}
 	}
 	return runErr
 }
 
+// applyFlagsWithValues are apply options whose value may be given as the next
+// argument. Boolean options (-input, -refresh, -lock, ...) only take inline
+// values, so the argument after them is an operand.
+var applyFlagsWithValues = map[string]bool{
+	"-var": true, "-var-file": true, "-replace": true, "-target": true,
+	"-lock-timeout": true, "-parallelism": true, "-state": true, "-state-out": true,
+	"-backup": true, "-invoke": true, "-policies": true,
+}
+
 func unsupportedApplyFlag(args []string, commandIndex int) string {
-	flagsWithValues := map[string]bool{
-		"-var": true, "-var-file": true, "-replace": true, "-target": true,
-		"-lock-timeout": true, "-parallelism": true, "-state": true, "-input": true,
-		"-refresh": true, "-invoke": true, "-policies": true,
-	}
+	flagsWithValues := applyFlagsWithValues
 	knownPrefixes := []string{
-		"-auto-approve", "-compact-warnings", "-destroy", "-refresh-only", "-refresh=",
+		"-auto-approve", "-compact-warnings", "-destroy", "-refresh-only", "-refresh", "-input", "-lock",
 		"-replace=", "-target=", "-var=", "-var-file=", "-input=", "-lock=",
 		"-lock-timeout=", "-parallelism=", "-state=", "-invoke=", "-policies=", "-no-color",
 	}

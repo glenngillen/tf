@@ -10,7 +10,6 @@ import (
 	"io"
 	"os"
 	"os/exec"
-	"runtime"
 	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -33,6 +32,13 @@ func Run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.
 	if err != nil {
 		return err
 	}
+	if opts.showVersion {
+		if len(engineArgs) > 0 {
+			return fmt.Errorf("--tf-version does not take arguments (use `tf version` for the engine version)")
+		}
+		writeWrapperVersion(stdout)
+		return nil
+	}
 	if len(engineArgs) == 1 {
 		switch engineArgs[0] {
 		case "icons":
@@ -42,10 +48,11 @@ func Run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.
 		}
 	}
 
-	if planIndex := commandIndex(engineArgs, "plan"); planIndex >= 0 && shouldEnhance(opts.ui, stdout) && !hasJSONFlag(engineArgs[planIndex+1:]) {
+	subcommand := subcommandIndex(engineArgs)
+	if planIndex := commandIndex(engineArgs, subcommand, "plan"); planIndex >= 0 && shouldEnhance(opts.ui, stdout) && !hasJSONFlag(engineArgs[planIndex+1:]) {
 		return enhancedPlan(ctx, opts, engineArgs, planIndex, stdin, stdout, stderr, false, false)
 	}
-	if applyIndex := commandIndex(engineArgs, "apply"); applyIndex >= 0 && shouldEnhance(opts.ui, stdout) && !hasJSONFlag(engineArgs[applyIndex+1:]) {
+	if applyIndex := commandIndex(engineArgs, subcommand, "apply"); applyIndex >= 0 && shouldEnhance(opts.ui, stdout) && !hasJSONFlag(engineArgs[applyIndex+1:]) {
 		if unsupported := unsupportedApplyFlag(engineArgs, applyIndex); unsupported != "" {
 			fmt.Fprintf(stderr, "tf: %s is not yet classified for enhanced apply; using the native engine UI\n", unsupported)
 			return proxy(ctx, opts.engine, engineArgs, stdin, stdout, stderr)
@@ -67,11 +74,22 @@ func shouldEnhance(mode string, stdout io.Writer) bool {
 	return ok && term.IsTerminal(int(file.Fd()))
 }
 
-func commandIndex(args []string, command string) int {
+// subcommandIndex returns the position of the engine subcommand: the first
+// argument after the engine's global options (which all start with "-" and
+// take their values inline, e.g. -chdir=DIR). Later arguments are operands or
+// option values and never select a subcommand.
+func subcommandIndex(args []string) int {
 	for index, arg := range args {
-		if arg == command {
+		if !strings.HasPrefix(arg, "-") {
 			return index
 		}
+	}
+	return -1
+}
+
+func commandIndex(args []string, subcommand int, command string) int {
+	if subcommand >= 0 && args[subcommand] == command {
+		return subcommand
 	}
 	return -1
 }
@@ -98,34 +116,35 @@ func enhancedPlan(ctx context.Context, opts options, args []string, planIndex in
 		return err
 	}
 	defer prepared.cleanup()
-	cmd := exec.CommandContext(planCtx, path, prepared.args...)
+	cmd := engineCommand(planCtx, path, prepared.args...)
 	cmd.Stdin = stdin
-	cmd.Env = os.Environ()
 	var engineStderr bytes.Buffer
 	cmd.Stderr = &engineStderr
 	stream, err := cmd.StdoutPipe()
 	if err != nil {
 		return fmt.Errorf("read %s plan output: %w", opts.engine, err)
 	}
-	if err := cmd.Start(); err != nil {
+	if err := startEngine(cmd); err != nil {
 		return fmt.Errorf("start %s plan: %w", opts.engine, err)
 	}
 
 	model := tfui.NewPlanModel(opts.icons, opts.icons == "nerd" && !opts.iconsVerified)
 	interactive := interactiveIO(stdin, stdout)
 	model.ConfigureReview(interactive, applyMode, autoApply)
-	programOptions := []tea.ProgramOption{tea.WithOutput(stdout), tea.WithInput(nil)}
+	var programInput io.Reader
 	if interactive {
-		programOptions = []tea.ProgramOption{tea.WithOutput(stdout), tea.WithInput(stdin)}
+		programInput = stdin
 	}
-	program := tea.NewProgram(model, programOptions...)
+	program := tea.NewProgram(model, programOptions(stdout, programInput)...)
+	stopQuit := quitOnCancel(ctx, program)
+	defer stopQuit()
 	result := make(chan error, 1)
 	go func() {
 		decodeErr := terraformjson.Decode(stream, func(event terraformjson.Event) error {
 			program.Send(tfui.EngineEventMsg(event))
 			return nil
 		})
-		waitErr := cmd.Wait()
+		waitErr := waitEngine(cmd)
 		exitCode := commandExitCode(waitErr)
 		finalErr := waitErr
 		if decodeErr != nil && waitErr == nil {
@@ -153,7 +172,9 @@ func enhancedPlan(ctx context.Context, opts options, args []string, planIndex in
 	if review, ok := finalModel.(tfui.PlanModel); ok && review.Decision() == "interrupt" {
 		interruptedByUser = true
 		if !review.Done() {
-			cancelPlan()
+			// Raw terminal mode turned Ctrl+C into a key press; forward it
+			// so the engine can stop gracefully, then wait for it below.
+			interruptEngine(cmd)
 		}
 	}
 	runErr := <-result
@@ -175,20 +196,9 @@ func enhancedPlan(ctx context.Context, opts options, args []string, planIndex in
 	}
 	var engineErr *exec.ExitError
 	if errors.As(runErr, &engineErr) {
-		return &ExitError{Code: engineErr.ExitCode()}
+		return &ExitError{Code: commandExitCode(runErr)}
 	}
 	return runErr
-}
-
-func commandExitCode(err error) int {
-	if err == nil {
-		return 0
-	}
-	var exitErr *exec.ExitError
-	if errors.As(err, &exitErr) {
-		return exitErr.ExitCode()
-	}
-	return 1
 }
 
 func proxy(ctx context.Context, engine string, args []string, stdin io.Reader, stdout, stderr io.Writer) error {
@@ -197,25 +207,18 @@ func proxy(ctx context.Context, engine string, args []string, stdin io.Reader, s
 		return fmt.Errorf("find engine %q: %w", engine, err)
 	}
 
-	cmd := exec.CommandContext(ctx, path, args...)
+	cmd := engineCommand(ctx, path, args...)
 	cmd.Stdin = stdin
 	cmd.Stdout = stdout
 	cmd.Stderr = stderr
-	cmd.Env = os.Environ()
 
-	err = cmd.Run()
+	err = runEngine(cmd)
 	if err == nil {
 		return nil
 	}
-	if errors.Is(ctx.Err(), context.Canceled) {
-		if runtime.GOOS == "windows" {
-			return &ExitError{Code: 1}
-		}
-		return &ExitError{Code: 130}
-	}
 	var engineErr *exec.ExitError
 	if errors.As(err, &engineErr) {
-		return &ExitError{Code: engineErr.ExitCode()}
+		return &ExitError{Code: commandExitCode(err)}
 	}
 	return fmt.Errorf("run %q: %w", engine, err)
 }
