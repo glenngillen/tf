@@ -149,3 +149,24 @@ func TestReadPlanIncludesActionsAndChecks(t *testing.T) {
 		t.Fatalf("check results were not decoded: %#v", plan.Checks)
 	}
 }
+
+func TestPlanWithoutApplyableFieldIsApplyableUnlessErrored(t *testing.T) {
+	tests := []struct {
+		json string
+		want bool
+	}{
+		{json: `{"format_version":"1.2","resource_changes":[]}`, want: true},
+		{json: `{"format_version":"1.2","errored":true}`, want: false},
+		{json: `{"format_version":"1.2","applyable":false}`, want: false},
+		{json: `{"format_version":"1.2","applyable":true}`, want: true},
+	}
+	for _, test := range tests {
+		plan, err := ReadPlan(strings.NewReader(test.json))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if plan.Applyable != test.want {
+			t.Errorf("%s: applyable = %v, want %v", test.json, plan.Applyable, test.want)
+		}
+	}
+}

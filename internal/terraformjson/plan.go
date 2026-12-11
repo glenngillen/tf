@@ -3,6 +3,7 @@
 package terraformjson
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -116,11 +117,24 @@ type DetailedChange struct {
 }
 
 func ReadPlan(r io.Reader) (Plan, error) {
-	decoder := json.NewDecoder(r)
+	data, err := io.ReadAll(r)
+	if err != nil {
+		return Plan{}, fmt.Errorf("read plan JSON: %w", err)
+	}
+	decoder := json.NewDecoder(bytes.NewReader(data))
 	decoder.UseNumber()
 	var plan Plan
 	if err := decoder.Decode(&plan); err != nil {
 		return Plan{}, fmt.Errorf("decode plan JSON: %w", err)
+	}
+	// "applyable" only exists in newer Terraform releases; OpenTofu and older
+	// Terraform omit it. A saved plan those engines produce is applyable
+	// unless it errored, so infer that instead of refusing every apply.
+	var probe struct {
+		Applyable *bool `json:"applyable"`
+	}
+	if err := json.Unmarshal(data, &probe); err == nil && probe.Applyable == nil {
+		plan.Applyable = !plan.Errored
 	}
 	return plan, nil
 }
