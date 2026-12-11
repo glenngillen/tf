@@ -23,20 +23,31 @@ jobs:
       - run: go vet ./...
 
   compatibility:
-    name: ${{ matrix.engine }} ${{ matrix.version }}
-    runs-on: ubuntu-latest
+    name: ${{ matrix.engine }} ${{ matrix.version }} (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
         include:
           - engine: terraform
             version: 1.5.7
+            os: ubuntu-latest
           - engine: terraform
             version: 1.15.8
+            os: ubuntu-latest
           - engine: tofu
             version: 1.6.3
+            os: ubuntu-latest
           - engine: tofu
             version: 1.12.5
+            os: ubuntu-latest
+          # The release target: macOS on Apple Silicon.
+          - engine: terraform
+            version: 1.15.8
+            os: macos-14
+          - engine: tofu
+            version: 1.12.5
+            os: macos-14
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-go@v6
