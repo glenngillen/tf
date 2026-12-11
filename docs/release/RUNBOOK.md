@@ -14,7 +14,7 @@ certify a release.
 | Item | Value |
 |---|---|
 | Version / tag | `0.1.0` / `v0.1.0` |
-| Platform | macOS 27.0 or later, Apple Silicon (arm64) only |
+| Platform | macOS 14.0 or later, Apple Silicon (arm64) only |
 | Excluded | Intel Macs, Linux, Windows, Homebrew core (separate follow-up tf-24d-012) |
 | Artifact | `tf_0.1.0_darwin_arm64.tar.gz`, a GitHub Release asset on `glenngillen/tf` at `v0.1.0` |
 | Asset URL | `https://github.com/glenngillen/tf/releases/download/v0.1.0/tf_0.1.0_darwin_arm64.tar.gz` |
@@ -125,13 +125,13 @@ verified against `go.sum` and no network is used.
 
 Each run writes `<archive>`, `manifest.json` and `SHA256SUMS`, and fails unless:
 the binary is a thin arm64 macOS executable whose Mach-O minimum is not above
-27.0; `codesign --verify --strict` passes and `codesign -dv` shows an ad-hoc
+14.0; `codesign --verify --strict` passes and `codesign -dv` shows an ad-hoc
 signature with no authority; the complete GPL-3.0 `LICENSE` and all inventory
 files are present; the archive extracts with matching digests and modes; and
 the extracted binary's signature still verifies. The Mach-O minimum is read
 from the binary (`LC_BUILD_VERSION`), not inferred from an environment
-variable. A minimum below 27.0 (Go's internal linker writes 12.0) is recorded
-and does not widen the supported range; the formula enforces 27.0.
+variable. A minimum below 14.0 (Go's internal linker writes 12.0) is recorded
+and does not widen the supported range; the formula enforces 14.0.
 
 Independent inspection of the produced archive:
 
@@ -162,15 +162,15 @@ ruby -c Formula-tf.rb
 ```
 
 The template is [packaging/homebrew/tf.rb.tmpl](../../packaging/homebrew/tf.rb.tmpl).
-The formula uses `depends_on arch: :arm64` and `depends_on macos: :golden_gate`
-(Homebrew's symbol for macOS 27). Homebrew refuses installation on Intel, on
-macOS below 27 and on Linux. The formula installs `tf`, `LICENSE`, `SOURCE.md`
+The formula uses `depends_on arch: :arm64` and `depends_on macos: :sonoma`
+(Homebrew's symbol for macOS 14). Homebrew refuses installation on Intel, on
+macOS below 14 and on Linux. The formula installs `tf`, `LICENSE`, `SOURCE.md`
 and `third_party/`. Its `test do` block uses an isolated fake engine to check
 delegation, `TF_ENGINE` and the missing-engine error. A rehearsal variant
 (`--variant rehearsal --url file:///abs/path/tf_0.1.0_darwin_arm64.tar.gz`) is
 labelled `LOCAL REHEARSAL` and fails production verification.
 
-### Isolated install/upgrade rehearsal (macOS 27+ Apple Silicon host only)
+### Isolated install/upgrade rehearsal (macOS 14+ Apple Silicon host only)
 
 The rehearsal uses a separate Homebrew checkout inside the worktree. It never
 uses or modifies `/opt/homebrew` or `/usr/local`. Install the Xcode Command
@@ -188,7 +188,7 @@ go run ./cmd/tf-release rehearse \
   --predecessor-archive "dist/release/$REV/predecessor/tf_0.0.0-rehearsal_darwin_arm64.tar.gz"
 ```
 
-The rehearsal refuses hosts below macOS 27.0 or not arm64, standard Homebrew
+The rehearsal refuses hosts below macOS 14.0 or not arm64, standard Homebrew
 installations, Homebrew paths outside the repository, and a non-empty staging
 directory. Containment is checked on resolved paths: a staging directory,
 Homebrew prefix, repository, actual Cellar (`brew --cellar`), tap or prefix link
@@ -199,7 +199,7 @@ same resolved check to `--out` and its work directory. It runs these scenarios i
 1. `preflight`: host and Homebrew identification and isolation.
 2. `artifacts`: manifest validation and digests, plus generation of the formulas.
 3. `tap-setup`: creates the local `tfrehearsal/local` tap.
-4. `platform-guards`: `brew info --json=v2` must show the arm64 and macOS ≥ 27 requirements.
+4. `platform-guards`: `brew info --json=v2` must show the arm64 and macOS ≥ 14 requirements.
 5. `clean-install`: first requires that no `tf` is installed in the isolated
    prefix; if one is found the scenario fails and every later scenario is left
    unexecuted, so the existing installation is never uninstalled or replaced.
@@ -232,10 +232,9 @@ claim: `tf --engine=<engine> version`, then the raw saved-plan fixture
 the equivalent steps with the installed `tf`). Record macOS, engine versions,
 commands and results in the readiness record.
 
-## 8. Owner publication (unexecuted)
+## 8. Owner publication
 
-**None of these commands has been run.** They require owner decisions about
-release timing and visibility. `REV` must be the build-source revision recorded
+Publication was approved by the owner on 2026-12-11. `REV` must be the build-source revision recorded
 in `manifest.json` (`source.revision`), not a later documentation commit.
 
 ```sh
@@ -268,7 +267,7 @@ repeat the known limitations below.
 
 ## 9. Published-route verification (after publication)
 
-Run on a supported Mac (macOS 27+, Apple Silicon) with the standard
+Run on a supported Mac (macOS 14+, Apple Silicon) with the standard
 `/opt/homebrew` installation, from a shell that has no GitHub credentials:
 
 ```sh
@@ -312,13 +311,11 @@ published route incomplete.
   the archive is downloaded directly in a browser, Gatekeeper may block `tf`
   (quarantine). Use Homebrew, or remove the quarantine attribute yourself after
   verifying the digest.
-- Apple Silicon and macOS 27.0+ only. The binary's own Mach-O minimum is lower,
+- Apple Silicon and macOS 14.0+ only. The binary's own Mach-O minimum is lower,
   but older macOS versions are unsupported and the formula refuses them.
 - No Intel, Linux or Windows packages, and not in Homebrew core.
-- Engine compatibility evidence is limited to configured raw-mode Linux
-  workflow baselines unless actual macOS results are recorded. The enhanced
-  plan/apply interface is not certified.
-- `tf version` reports the engine's version. `tf --tf-version` is deferred
-  (tf-24d-898).
-- Ctrl+C during enhanced apply is not yet forwarded to the engine as approved
-  (deferred). Interrupt behavior is the current implementation's.
+- Engine compatibility evidence comes from the compatibility workflow (Linux
+  and macOS Apple Silicon runners; raw and non-interactive enhanced modes).
+  Interactive keyboard review is covered by unit tests only.
+- `tf version` reports the engine's version; `tf --tf-version` reports tf's
+  version and build revision.

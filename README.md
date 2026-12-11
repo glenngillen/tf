@@ -5,32 +5,122 @@
 Visit the project website at [glenngillen.github.io/tf](https://glenngillen.github.io/tf/).
 
 `tf` is an independent, open-source interface for Terraform and OpenTofu. It
-preserves the underlying CLI while adding compact plan reviews, expandable
-sensitivity-aware diffs, and inline resource-level apply progress.
+keeps the CLI you already use and adds compact plan reviews, expandable
+sensitivity-aware diffs, a confirmation step for destructive changes, and
+inline resource-level apply progress.
 
-Enhanced planning is available now. In an interactive terminal, `tf plan`
-consumes the engine's machine-readable event stream and renders refresh work
-in place. Successful refresh lines collapse into a summary; changes,
-diagnostics, and failures remain in the final output. Non-interactive output
-and `--ui=raw` preserve the underlying CLI behavior.
+It runs entirely on your machine against the engine you already have
+installed. There is no account, no service, and nothing to sign up for. It
+doesn't depend on HCP Terraform, and works identically with OpenTofu.
+(Configurations that use a `cloud` block or a `remote` backend still need that
+service, because the engine connects to it, not `tf`.)
+
+## What `tf` runs, and what it never does
+
+`tf` handles your infrastructure credentials indirectly, so here is exactly
+what it touches.
+
+**It runs:** only the engine executable you select (`terraform` by default,
+or `TF_ENGINE` / `--engine=`), found on your `PATH`, with your arguments and
+your environment passed through unchanged. Every command `tf` does not
+enhance (`init`, `state`, `import`, `version`, ...) is handed to the engine
+byte-for-byte. For `plan` and `apply` it adds the engine's own `-json` and
+`-out` flags and reads the engine's machine-readable output. The engine still
+does all the work.
+
+**It never:**
+
+- makes network connections of its own. Go's `net` package is not linked into
+  the binary at all (see [Verify the build](#verify-the-build)). Any network
+  access is the engine's, exactly as if you ran it directly.
+- collects telemetry, analytics or crash reports.
+- reads, stores or transmits your cloud credentials, state, or variables.
+  They go from your environment to the engine; `tf` doesn't inspect them.
+- calls HCP Terraform, Terraform Enterprise, or any other API.
+- downloads or installs an engine. A missing engine is reported as an error.
+- applies anything you didn't approve. `tf apply` applies the exact saved
+  plan it showed you, only after `Ctrl+A`, and destructive plans need a
+  second `Ctrl+A`.
+
+**It writes:** a small preferences file (icon choice) at
+`~/Library/Application Support/tf/config.json`, or the path in
+`TF_CONFIG_FILE`. During `plan`/`apply` it also writes a temporary saved-plan
+file in `$TMPDIR`, removed afterwards. Plans you name with `-out` are kept.
+Nothing else. (When you paste into the plan filter box, the terminal UI
+library reads the clipboard with `pbpaste`.)
+
+**On Ctrl+C:** during an apply, every Ctrl+C is forwarded to the engine. The
+engine decides how to stop (Terraform and OpenTofu finish in-flight
+operations and release the state lock). `tf` waits for it, then returns the
+engine's result. `tf` never kills the engine.
+
+## Install
+
+macOS on Apple Silicon, macOS 14 (Sonoma) or later:
+
+```sh
+brew install glenngillen/tap/tf
+```
+
+Install Terraform or OpenTofu separately; `tf` doesn't bundle either. Then use
+`tf` wherever you'd use `terraform` or `tofu`:
+
+```sh
+tf plan
+tf apply
+tf --engine=tofu plan        # or: export TF_ENGINE=tofu
+```
+
+Other platforms: build from source (below). Intel Macs, Linux and Windows
+aren't packaged yet.
+
+`tf version` still runs the engine's own `version` command. `tf --tf-version`
+reports `tf`'s own version and the source commit it was built from.
+
+## Verify the build
+
+Each release on [GitHub Releases](https://github.com/glenngillen/tf/releases)
+contains `tf_<version>_darwin_arm64.tar.gz` and a `SHA256SUMS` file, and the
+Homebrew formula pins the same SHA-256.
+
+```sh
+shasum -a 256 -c SHA256SUMS           # archive matches the published digest
+tf --tf-version                        # e.g. tf 0.1.0 (<commit>) darwin/arm64
+git -C /path/to/tf rev-parse v0.1.0    # that commit is the tagged source
+```
+
+Release builds are reproducible from the tagged source with the Go toolchain
+recorded in [third_party/inventory.json](third_party/inventory.json). See
+[docs/release/RUNBOOK.md](docs/release/RUNBOOK.md) for the exact commands; a
+rebuild produces a byte-identical archive. To confirm `tf` cannot open network
+connections, check that `net` is absent from its dependency graph:
+
+```sh
+go list -deps ./cmd/tf | grep -x net   # prints nothing
+```
+
+The binary is ad-hoc signed and not notarized. Homebrew installs it without
+Gatekeeper prompts; a tarball downloaded in a browser may need
+`xattr -d com.apple.quarantine tf`.
 
 ## Design principles
 
 - Unknown commands and arguments remain usable through transparent proxying.
 - Destructive and replacement operations receive the strongest visual weight.
-- Enhanced output progressively falls back from Nerd Font and truecolor themes
-  to Unicode, ASCII, and plain line-oriented output.
+- State icons fall back from Nerd Font to Unicode to ASCII, and `--ui=plain`
+  or `--ui=raw` gives plain line-oriented engine output. In ASCII icon mode the
+  layout still uses a few Unicode characters (arrows, ellipses, the spinner).
 - State is never communicated through color or iconography alone.
 - `tf` applies the exact saved plan that it presented for approval.
 
-## Development
+## Build from source
 
 Build or install the binary before using it from another IaC project. `go run`
 is only suitable while the current directory is this repository.
 
 ```sh
 go build -o ./dist/tf ./cmd/tf
-./dist/tf version
+./dist/tf --tf-version
 go test ./...
 ```
 
@@ -38,7 +128,7 @@ To make `tf` available from every working directory:
 
 ```sh
 go install ./cmd/tf
-tf version
+tf --tf-version
 ```
 
 Ensure `$(go env GOPATH)/bin` is in `PATH`. Alternatively, invoke the built
@@ -130,7 +220,9 @@ instance addresses and problem messages.
 ### Apply
 
 `tf apply` plans first, presents the exact artifact for review, and applies
-that same file only after `Ctrl+A` is pressed:
+that same file only after `Ctrl+A` is pressed. If the plan replaces or destroys
+anything, `tf` shows how many resources will be replaced and destroyed, and
+asks for `Ctrl+A` a second time (`Esc` returns to the review):
 
 ```sh
 tf apply
@@ -144,7 +236,9 @@ and failures receive a cross. Resource rows never move after first appearing,
 and completed or failed rows retain their total elapsed time. After a failed apply, use
 `↑/↓` to select failed resources, `Enter` to inspect full diagnostics, `Esc` to
 return, and `q` to close. `-auto-approve` preserves automation semantics by
-continuing after the plan is ready without waiting for review.
+continuing after the plan is ready without waiting for review. Press `Ctrl+C`
+during an apply to forward an interrupt to the engine; see
+[What `tf` runs](#what-tf-runs-and-what-it-never-does).
 
 If a newly introduced apply flag has not yet been classified as planning-only
 or apply-time, `tf` prints a notice and safely falls back to the native engine
@@ -157,18 +251,18 @@ runs `terraform` by default, or the engine selected with `TF_ENGINE` or a
 leading `--engine=...` option. A missing engine is reported as an error, never
 downloaded automatically.
 
-The repository's compatibility workflow is configured to run a raw-mode
-(`--ui=raw`) saved-plan fixture on Linux (`ubuntu-latest`) against four
-baselines: Terraform 1.5.7 and 1.15.8, plus OpenTofu 1.6.3 and 1.12.5. These
-are coverage inputs, not certification:
+The compatibility workflow runs a saved-plan fixture against Terraform 1.5.7
+and 1.15.8 and OpenTofu 1.6.3 and 1.12.5 on Linux, and the newest two on
+macOS Apple Silicon. It covers raw pass-through and non-interactive enhanced
+plan/apply: detailed exit codes, approval, saved-plan handling, argument
+preservation, managed-file cleanup, sensitive-value redaction, failure
+diagnostics, and fallback for unrecognised flags.
 
-- Only those four endpoints are configured; releases between and after them are
-  not individually tested. Unknown commands, flags and JSON fields pass through
-  without classification, which is why other releases are expected to work.
-- Linux workflow results do not establish macOS or Apple Silicon behavior.
-- The fixture exercises raw mode; enhanced plan review and apply are not covered.
-- Results count only when a run is actually executed and recorded. The 0.1.0
-  release record in [docs/release/](docs/release/) lists which checks have run.
+- Releases between and after those versions aren't tested individually.
+  Unknown commands, flags and JSON fields pass through unclassified, which is
+  why other releases are expected to work.
+- Interactive keyboard review in a real terminal is covered by unit tests, not
+  by this fixture.
 
 Run the same fixture locally against both engines (this invokes the engines'
 `init`, `plan` and `apply` against a local fixture):
@@ -177,23 +271,20 @@ Run the same fixture locally against both engines (this invokes the engines'
 make compatibility
 ```
 
-## Releases
+## Known limitations
 
-The first release, `0.1.0`, is being prepared for Apple Silicon Macs running
-macOS 27.0 or later through the project's own Homebrew tap. It is **not yet
-published**; until it is, install from source as described above. The intended
-command, once published, is:
+- Packaged for Apple Silicon Macs (macOS 14+) only.
+- Not notarized (see [Verify the build](#verify-the-build)).
+- Non-interactive enhanced mode (`--ui=enhanced` without a terminal) never
+  applies without `-auto-approve`, and never applies a supplied saved plan.
+  Use the default mode in CI; it passes straight through to the engine.
 
-```sh
-brew install glenngillen/tap/tf
-```
+Release records are in [docs/release/](docs/release/).
 
-Release preparation, verification status and known limitations are recorded in
-[docs/release/RUNBOOK.md](docs/release/RUNBOOK.md) and
-[docs/release/readiness-0.1.0.md](docs/release/readiness-0.1.0.md).
-
-Terraform is a trademark of HashiCorp, Inc. and/or IBM. This project is
-independent and is not affiliated with or endorsed by HashiCorp or IBM.
+Terraform is a trademark of HashiCorp, Inc. and/or IBM, and OpenTofu is a
+trademark of The Linux Foundation. `tf` is an independent project, not
+affiliated with or endorsed by either; the names are used only to say which
+engines it works with.
 
 ## License
 

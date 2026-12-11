@@ -12,6 +12,8 @@ import (
 	"syscall"
 	"testing"
 	"time"
+
+	"tf/internal/terraformjson"
 )
 
 func TestSubcommandIgnoresArgumentValuesNamedLikeCommands(t *testing.T) {
@@ -149,5 +151,32 @@ func TestCancelledEngineIsSignalledNotKilled(t *testing.T) {
 	}
 	if EngineActive() {
 		t.Fatal("finished engine still tracked as active")
+	}
+}
+
+func TestNonInteractiveSavedPlanReviewDoesNotWaitOrApply(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	opts, _, err := parseOptions([]string{"--icons=ascii"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var stdout bytes.Buffer
+	done := make(chan string, 1)
+	go func() {
+		decision, _ := reviewExistingPlan(opts, terraformjson.Plan{Applyable: true, ResourceChanges: []terraformjson.ResourceChange{
+			{Address: "terraform_data.example", Change: terraformjson.DetailedChange{Actions: []string{"create"}}},
+		}}, strings.NewReader(""), &stdout)
+		done <- decision
+	}()
+	select {
+	case decision := <-done:
+		if decision == "apply" {
+			t.Fatal("non-interactive review approved the plan")
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("non-interactive saved-plan review waited for input")
+	}
+	if !strings.Contains(stdout.String(), "terraform_data.example") {
+		t.Fatalf("plan was not shown:\n%s", stdout.String())
 	}
 }

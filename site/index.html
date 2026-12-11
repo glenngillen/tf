@@ -45,12 +45,12 @@
           <a class="button button-primary" href="https://github.com/glenngillen/tf">Get tf <span aria-hidden="true">↗</span></a>
           <a class="button button-ghost" href="#experience">See it in action <span aria-hidden="true">↓</span></a>
         </div>
-        <div class="command" data-copy="git clone https://github.com/glenngillen/tf.git">
+        <div class="command" data-copy="brew install glenngillen/tap/tf">
           <span class="prompt" aria-hidden="true">$</span>
-          <code>git clone https://github.com/glenngillen/tf.git</code>
-          <button type="button" aria-label="Copy clone command"><span class="copy-label">copy</span></button>
+          <code>brew install glenngillen/tap/tf</code>
+          <button type="button" aria-label="Copy install command"><span class="copy-label">copy</span></button>
         </div>
-        <p class="microcopy">A transparent Go wrapper. Same commands, state, providers, and workflow.</p>
+        <p class="microcopy">macOS 14+ on Apple Silicon. Runs locally with your existing engine: no account, no telemetry, no network calls of its own.</p>
       </div>
 
       <div class="hero-stage" aria-label="Example tf plan review">
@@ -144,12 +144,14 @@
           <li><span>✓</span> Selectable execution engine</li>
           <li><span>✓</span> Sensitive values remain redacted</li>
           <li><span>✓</span> Automation and JSON workflows pass through</li>
+          <li><span>✓</span> No telemetry, no network calls of its own</li>
+          <li><span>✓</span> Destructive applies need a second confirmation</li>
         </ul>
       </div>
       <div class="modes-card">
         <div class="modes-top"><span>ICON MODE</span><b>progressive</b></div>
         <div class="mode-row"><strong>Enhanced</strong><code>Private glyphs verified in your terminal</code><span class="mode-status">confirmed</span></div>
-        <div class="mode-row"><strong>Unicode</strong><code>◌ Running&nbsp; ✓ Success&nbsp; ✗ Failure</code><span>fallback</span></div>
+        <div class="mode-row"><strong>Unicode</strong><code>◌ Running&nbsp; ✅ Success&nbsp; ❌ Failure</code><span>fallback</span></div>
         <div class="mode-row"><strong>ASCII</strong><code>* Running&nbsp; ok Success&nbsp; x Failure</code><span>universal</span></div>
         <div class="doctor-line"><span>$</span><code>tf doctor</code><i>all systems ready</i></div>
       </div>

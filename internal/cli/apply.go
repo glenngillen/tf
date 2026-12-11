@@ -80,8 +80,15 @@ func savedPlanArgument(args []string, commandIndex int) string {
 
 func reviewExistingPlan(opts options, plan terraformjson.Plan, stdin io.Reader, stdout io.Writer) (string, error) {
 	model := tfui.NewPlanModel(opts.icons, opts.icons == "nerd" && !opts.iconsVerified)
-	model.ConfigureReview(interactiveIO(stdin, stdout), true)
+	interactive := interactiveIO(stdin, stdout)
+	model.ConfigureReview(interactive, true)
 	model.LoadPlan(plan)
+	if !interactive {
+		// Nothing can approve the plan without a terminal: show it once and
+		// apply nothing, rather than waiting for input that never arrives.
+		_, _ = io.WriteString(stdout, model.View())
+		return "", nil
+	}
 	program := tea.NewProgram(model, programOptions(stdout, stdin)...)
 	finalModel, err := program.Run()
 	if err != nil {
