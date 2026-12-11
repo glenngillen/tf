@@ -111,7 +111,7 @@ func runDoctor(opts options, stdout io.Writer) error {
 func writeIconRow(w io.Writer, label string, icons tfui.Icons) {
 	labelStyle := lipgloss.NewStyle().Width(11).Foreground(lipgloss.Color("#778099"))
 	fmt.Fprintf(w, "  %s  %s Create  %s Update  %s Replace  %s Destroy\n", labelStyle.Render(label), icons.Create, icons.Update, icons.Replace, icons.Destroy)
-	fmt.Fprintf(w, "  %s  %s Running %s Success %s Failure %s Warning\n", labelStyle.Render(""), icons.Running, icons.Success, icons.Failure, icons.Warning)
+	fmt.Fprintf(w, "  %s  %s Running %s Success %s Failure %s Warning %s Alert\n", labelStyle.Render(""), icons.Running, icons.Success, icons.Failure, icons.Warning, icons.Alert)
 }
 
 func resolveIcons(requested string) string {

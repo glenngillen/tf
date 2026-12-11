@@ -562,7 +562,7 @@ func TestDestructivePlanRequiresSecondControlA(t *testing.T) {
 	if confirmation.Decision() != "" || cmd != nil {
 		t.Fatalf("destructive plan applied without confirmation: decision=%q cmd=%v", confirmation.Decision(), cmd)
 	}
-	for _, expected := range []string{"Destructive changes require confirmation", "1 resource will be replaced", "1 resource destroyed", "Ctrl+A again", "esc back"} {
+	for _, expected := range []string{"!!  DESTRUCTIVE APPLY", "THIS PLAN WILL:", "1 resource replaced", "1 resource destroyed", "Ctrl+A again", "esc back"} {
 		if view := confirmation.View(); !strings.Contains(view, expected) {
 			t.Fatalf("confirmation missing %q:\n%s", expected, view)
 		}
@@ -587,8 +587,32 @@ func TestDestructiveConfirmationCanReturnToReview(t *testing.T) {
 	}})
 	confirming, _ := model.handleKey(tea.KeyMsg{Type: tea.KeyCtrlA})
 	returned, cmd := confirming.(PlanModel).handleKey(key("esc"))
-	if cmd != nil || returned.(PlanModel).Decision() != "" || strings.Contains(returned.(PlanModel).View(), "Destructive changes require confirmation") {
+	if cmd != nil || returned.(PlanModel).Decision() != "" || strings.Contains(returned.(PlanModel).View(), "DESTRUCTIVE APPLY") {
 		t.Fatal("escape did not return to plan review")
+	}
+}
+
+func TestDestructiveConfirmationUsesProgressiveAlertIcon(t *testing.T) {
+	for _, test := range []struct {
+		mode string
+		icon string
+	}{
+		{mode: "nerd", icon: "🚨"},
+		{mode: "unicode", icon: "🚨"},
+		{mode: "ascii", icon: "!!"},
+	} {
+		t.Run(test.mode, func(t *testing.T) {
+			model := NewPlanModel(test.mode)
+			model.ConfigureReview(true, true)
+			model.ready(PlanReadyMsg{Plan: terraformjson.Plan{
+				Applyable:       true,
+				ResourceChanges: []terraformjson.ResourceChange{{Address: "terraform_data.destroyed", Change: terraformjson.DetailedChange{Actions: []string{"delete"}}}},
+			}})
+			confirming, _ := model.handleKey(tea.KeyMsg{Type: tea.KeyCtrlA})
+			if view := confirming.(PlanModel).View(); !strings.Contains(view, test.icon+"  DESTRUCTIVE APPLY") {
+				t.Fatalf("confirmation does not use %s alert icon:\n%s", test.mode, view)
+			}
+		})
 	}
 }
 

@@ -46,6 +46,25 @@ func TestApplyResourceRowsAreContiguous(t *testing.T) {
 	}
 }
 
+func TestApplyElapsedPrecisionDropsAfterTenSeconds(t *testing.T) {
+	tests := []struct {
+		name    string
+		elapsed time.Duration
+		want    string
+	}{
+		{name: "sub-second precision while recent", elapsed: 9*time.Second + 400*time.Millisecond, want: "9.4s"},
+		{name: "whole seconds at threshold", elapsed: 10*time.Second + 400*time.Millisecond, want: "10s"},
+		{name: "whole seconds after threshold", elapsed: 18*time.Second + 600*time.Millisecond, want: "19s"},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			if got := formatApplyElapsed(test.elapsed); got != test.want {
+				t.Fatalf("formatApplyElapsed(%s) = %q, want %q", test.elapsed, got, test.want)
+			}
+		})
+	}
+}
+
 func TestApplyResourcesKeepStablePositionsAsStateChanges(t *testing.T) {
 	plan := terraformjson.Plan{ResourceChanges: []terraformjson.ResourceChange{
 		{Address: "terraform_data.first", Change: terraformjson.DetailedChange{Actions: []string{"create"}}},

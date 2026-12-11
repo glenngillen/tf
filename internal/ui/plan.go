@@ -508,16 +508,7 @@ func (m PlanModel) finalView() string {
 		return body.String() + "\n"
 	}
 	if m.confirmingApply {
-		counts := changeCounts(m.changes)
-		body.WriteString(" ")
-		body.WriteString(m.theme.Replace.Render(m.icons.Warning + " Destructive changes require confirmation"))
-		body.WriteString("\n\n   ")
-		body.WriteString(m.theme.Replace.Render(fmt.Sprintf("%s will be replaced · %s destroyed", plural(counts["replace"], "resource"), plural(counts["delete"], "resource"))))
-		body.WriteString("\n\n   Press ")
-		body.WriteString(m.theme.Title.Render("Ctrl+A again"))
-		body.WriteString(" to apply this exact plan")
-		body.WriteString("\n   ")
-		body.WriteString(m.theme.Muted.Render("esc back   q cancel"))
+		m.renderDestructiveConfirmation(&body)
 		return body.String() + "\n"
 	}
 	if m.viewMode == "detail" {
@@ -624,6 +615,46 @@ func (m PlanModel) finalView() string {
 	m.renderReviewFooter(&body)
 	body.WriteString("\n")
 	return body.String()
+}
+
+func (m PlanModel) renderDestructiveConfirmation(body *strings.Builder) {
+	counts := changeCounts(m.changes)
+	width := m.width - 4
+	if width < 38 {
+		width = 38
+	}
+	if width > 72 {
+		width = 72
+	}
+	banner := lipgloss.NewStyle().
+		Foreground(lipgloss.Color("#21070D")).
+		Background(lipgloss.Color("#FF5C74")).
+		Bold(true).
+		Width(width).
+		Padding(0, 1)
+	danger := lipgloss.NewStyle().Foreground(lipgloss.Color("#FF5C74")).Bold(true)
+
+	body.WriteString(" ")
+	body.WriteString(banner.Render(m.icons.Alert + "  DESTRUCTIVE APPLY"))
+	body.WriteString("\n\n   ")
+	body.WriteString(danger.Render("THIS PLAN WILL:"))
+	body.WriteString("\n\n     ")
+	body.WriteString(danger.Render(fmt.Sprintf("%d", counts["replace"])))
+	body.WriteString(fmt.Sprintf(" %s replaced", pluralNoun(counts["replace"], "resource")))
+	body.WriteString("\n     ")
+	body.WriteString(danger.Render(fmt.Sprintf("%d", counts["delete"])))
+	body.WriteString(fmt.Sprintf(" %s destroyed", pluralNoun(counts["delete"], "resource")))
+	body.WriteString("\n\n   ")
+	body.WriteString(lipgloss.NewStyle().Bold(true).Render("Press Ctrl+A again to apply this exact plan."))
+	body.WriteString("\n   ")
+	body.WriteString(m.theme.Muted.Render("esc back   q cancel"))
+}
+
+func pluralNoun(count int, singular string) string {
+	if count == 1 {
+		return singular
+	}
+	return singular + "s"
 }
 
 func (m PlanModel) filteredChanges() []terraformjson.Change {

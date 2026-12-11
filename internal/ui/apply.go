@@ -175,7 +175,6 @@ func (m ApplyModel) View() string {
 	if m.done {
 		elapsed = m.duration
 	}
-	elapsed = elapsed.Round(100 * time.Millisecond)
 	counts := m.counts()
 	var body strings.Builder
 	body.WriteString(m.theme.Title.Render("tf"))
@@ -187,7 +186,7 @@ func (m ApplyModel) View() string {
 	} else {
 		body.WriteString("Applying infrastructure")
 	}
-	body.WriteString(m.theme.Muted.Render(fmt.Sprintf("  %s", elapsed)))
+	body.WriteString(m.theme.Muted.Render(fmt.Sprintf("  %s", formatApplyElapsed(elapsed))))
 	body.WriteString("\n\n ")
 	if !m.done {
 		body.WriteString(m.spinner.View() + " ")
@@ -264,6 +263,13 @@ func (m ApplyModel) View() string {
 	m.renderFailureFooter(&body)
 	body.WriteString("\n")
 	return body.String()
+}
+
+func formatApplyElapsed(elapsed time.Duration) string {
+	if elapsed >= 10*time.Second {
+		return elapsed.Round(time.Second).String()
+	}
+	return elapsed.Round(100 * time.Millisecond).String()
 }
 
 func (m ApplyModel) counts() map[string]int {

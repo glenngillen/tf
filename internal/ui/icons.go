@@ -11,6 +11,7 @@ type Icons struct {
 	Success string
 	Failure string
 	Warning string
+	Alert   string
 	Module  string
 	Inspect string
 }
@@ -18,10 +19,10 @@ type Icons struct {
 func IconTheme(name string) Icons {
 	switch name {
 	case "nerd":
-		return Icons{Create: "󰐕", Update: "󰏫", Replace: "󰑕", Destroy: "󰆴", Running: "󰔟", Success: "󰄬", Failure: "󰅖", Warning: "󰀪", Module: "󰆧", Inspect: "󰈈"}
+		return Icons{Create: "󰐕", Update: "󰏫", Replace: "󰑕", Destroy: "󰆴", Running: "󰔟", Success: "✅", Failure: "❌", Warning: "⚠️", Alert: "🚨", Module: "󰆧", Inspect: "󰈈"}
 	case "ascii":
-		return Icons{Create: "+", Update: "~", Replace: "+/-", Destroy: "-", Running: "*", Success: "ok", Failure: "x", Warning: "!", Module: "m", Inspect: ">"}
+		return Icons{Create: "+", Update: "~", Replace: "+/-", Destroy: "-", Running: "*", Success: "ok", Failure: "x", Warning: "!", Alert: "!!", Module: "m", Inspect: ">"}
 	default:
-		return Icons{Create: "＋", Update: "∼", Replace: "±", Destroy: "−", Running: "◌", Success: "✓", Failure: "✗", Warning: "▲", Module: "◆", Inspect: "›"}
+		return Icons{Create: "＋", Update: "∼", Replace: "±", Destroy: "−", Running: "◌", Success: "✅", Failure: "❌", Warning: "⚠️", Alert: "🚨", Module: "◆", Inspect: "›"}
 	}
 }
