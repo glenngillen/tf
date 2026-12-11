@@ -2,7 +2,15 @@
 
 > **tf — your favourite IaC system, simplified.**
 
-Visit the project website at [glenngillen.github.io/tf](https://glenngillen.github.io/tf/).
+[![tf reviewing a four-resource Terraform plan: one line per resource, replacements and destroys first, then expanding a resource and filtering by action](docs/media/plan-review.gif)](https://glenngillen.com/thoughts/terraform-wrapper-tf/)
+
+**Install:** `brew install glenngillen/tap/tf` on Apple Silicon Macs (macOS 14+).
+That's the only prebuilt binary for now. On Intel Macs, Linux or Windows,
+[build from source](#build-from-source) with Go 1.25+.
+
+Visit the project website at [glenngillen.github.io/tf](https://glenngillen.github.io/tf/),
+or read [the walkthrough](https://glenngillen.com/thoughts/terraform-wrapper-tf/)
+with seven recordings of real runs.
 
 `tf` is an independent, open-source interface for Terraform and OpenTofu. It
 keeps the CLI you already use and adds compact plan reviews, expandable
