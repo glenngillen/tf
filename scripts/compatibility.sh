@@ -123,9 +123,13 @@ fi
 echo "check: approved apply with trailing -var-file"
 # A trailing option value (-var-file FILE) is not a saved plan.
 : >extra.tfvars
-run_enhanced apply -input=false -lock=false -auto-approve -replace=terraform_data.example -var-file extra.tfvars >enhanced-apply.txt
-grep -q 'Apply complete' enhanced-apply.txt
-grep -q 'completed successfully' enhanced-apply.txt
+status=0
+run_enhanced apply -input=false -lock=false -auto-approve -replace=terraform_data.example -var-file extra.tfvars >enhanced-apply.txt 2>&1 || status=$?
+if [ "$status" -ne 0 ] || ! grep -q 'Apply complete' enhanced-apply.txt || ! grep -q 'completed successfully' enhanced-apply.txt; then
+  echo "approved enhanced apply failed (exit $status):" >&2
+  cat enhanced-apply.txt >&2
+  exit 1
+fi
 if [ "$(resource_id)" = "$before" ]; then
   echo "approved enhanced apply did not replace the resource" >&2
   exit 1
