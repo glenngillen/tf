@@ -16,6 +16,7 @@ type options struct {
 	icons         string
 	iconSource    string
 	iconsVerified bool
+	showVersion   bool
 	config        config.Config
 }
 
@@ -60,6 +61,11 @@ func parseOptions(args []string) (options, []string, error) {
 		}
 		if !strings.HasPrefix(arg, "--") {
 			break
+		}
+		if arg == "--tf-version" {
+			opts.showVersion = true
+			args = args[1:]
+			continue
 		}
 
 		name, value, found := strings.Cut(strings.TrimPrefix(arg, "--"), "=")
